@@ -1,6 +1,7 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { formatNumberAr } from "@/lib/format-number";
 import { NextResponse } from "next/server";
+import { invoiceHeaderWarehouseName } from "@/lib/invoice-warehouse";
 import { prisma } from "@/lib/prisma";
 import { displayOrderReference } from "@/lib/order-reference";
 import { requireAuth, requireAnyPage, requirePageAccess } from "@/lib/auth-helpers";
@@ -177,7 +178,10 @@ async function GET__raw(request: Request) {
         paidAmount,
         dueAmount,
         engineerName: order.engineer?.name || undefined,
-        warehouseName: mainWarehouse?.name || undefined,
+        warehouseName: invoiceHeaderWarehouseName(
+          items.map((item) => item.warehouseName),
+          mainWarehouse?.name,
+        ),
         // The printed invoice is the one document that goes to the customer, so
         // its balance block reads from the orders themselves — total minus what
         // was actually paid — not from the stored remainingDebt, which can drift
@@ -260,7 +264,10 @@ async function GET__raw(request: Request) {
         paymentStatus: order.paymentStatus || (dueAmount <= 0 ? "PAID" : paidAmount > 0 ? "PARTIAL" : "PENDING"),
         paidAmount,
         dueAmount,
-        warehouseName: mainWarehouse?.name || undefined,
+        warehouseName: invoiceHeaderWarehouseName(
+          items.map((item) => item.warehouseName),
+          mainWarehouse?.name,
+        ),
         customerLastPayment: lastPayment
           ? { amount: Number(lastPayment.amount), date: lastPayment.paymentDate.toISOString() }
           : undefined,
