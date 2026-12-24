@@ -91,9 +91,6 @@ export const ACTION_LABELS: Record<"ar" | "en", Record<ActionKey, string>> = {
 /** Exact route (no dynamic segment) -> page key. Checked before the prefix map. */
 export const EXACT_ROUTE_PAGE: Record<string, Page> = {
   dashboard: "dashboard",
-  // The build id the shell polls: a dashboard-shell read, no capability of its
-  // own (see NO_ACTION_ROUTES).
-  version: "dashboard",
   notifications: "dashboard",
   "data-reset": "settings",
   upload: "customers",
@@ -190,9 +187,6 @@ export const IGNORED_ROUTE_PREFIXES = ["auth", "public", "health-check", "dev"];
  * next to in the sidebar.
  */
 export const NO_ACTION_ROUTES = [
-  // Which build is serving: the shell asks it to notice a deploy. It reads no
-  // business data and grants no page capability.
-  "version",
   "notifications",
   "notifications/[id]",
   "permissions/me",

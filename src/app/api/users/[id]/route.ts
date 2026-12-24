@@ -463,8 +463,3 @@ async function PUT__raw(
 
 export const PUT = withApiErrors(PUT__raw);
 export const DELETE = withApiErrors(DELETE__raw);
-
-// A write that reverses stock, vouchers and the ledger in one transaction must
-// be allowed to finish: the default function limit kills it mid-way and the
-// screen gets no answer at all.
-export const maxDuration = 60;

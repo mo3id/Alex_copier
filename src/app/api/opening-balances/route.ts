@@ -713,8 +713,3 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "تعذر تسجيل الأرصدة الافتتاحية. لم يتسجل شيء.", code: "OPENING_FAILED" }, { status: 500 });
   }
 }
-
-// A write that reverses stock, vouchers and the ledger in one transaction must
-// be allowed to finish: the default function limit kills it mid-way and the
-// screen gets no answer at all.
-export const maxDuration = 60;

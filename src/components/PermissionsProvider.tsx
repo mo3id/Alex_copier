@@ -11,7 +11,6 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { signInAgain } from "@/lib/boot-guard";
 import { useSessionUser } from "@/components/SessionUserProvider";
 import type { ActionKey } from "@/lib/rbac-catalog";
 import { isIrreducibleRole, type Page } from "@/lib/permissions";
@@ -111,19 +110,7 @@ interface FetchResult {
  * so the callers decide when to apply it.
  */
 async function fetchPermissions(): Promise<FetchResult | null> {
-  // A request with no deadline can leave the shell on its splash for ever, which
-  // is exactly what an expired session used to look like. Ten seconds and it is
-  // treated as "the session is gone": sign in again, do not wait.
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10_000);
-  let res: Response;
-  try {
-    res = await fetch("/api/permissions/me", { cache: "no-store", signal: controller.signal });
-  } catch {
-    return { state: EMPTY, stamp: null, expired: true };
-  } finally {
-    clearTimeout(timer);
-  }
+  const res = await fetch("/api/permissions/me", { cache: "no-store" });
   // A 401 is not «no permissions»: it means the session expired, and telling an
   // accountant «غير مصرح بالدخول — راجع مدير النظام» sends him to the wrong
   // person. A 403 is the real thing: a valid session that lost its access.
@@ -182,11 +169,9 @@ export function PermissionsProvider({ children, initial }: { children: ReactNode
       return;
     }
     if (result.expired) {
-      // An expired session is a door, not a permission problem: go to the sign-in
-      // screen now. A hard navigation, because the client router can be dropped
-      // mid-flight and the screen was left on the loading splash for ever.
+      // Send him to the sign-in screen with a sentence that says what happened.
       setLoaded(false);
-      signInAgain();
+      router.replace("/login?expired=1");
       return;
     }
     stampRef.current = result.stamp;

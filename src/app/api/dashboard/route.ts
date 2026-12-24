@@ -1507,7 +1507,3 @@ async function GET__raw(request: Request) {
 }
 
 export const GET = withApiErrors(GET__raw);
-
-// The manager's view aggregates every company over the whole period; the
-// default function limit kills that mid-query and the screen gets no answer.
-export const maxDuration = 60;
