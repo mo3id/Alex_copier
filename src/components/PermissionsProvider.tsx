@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { goToSignIn } from "@/lib/sign-in-redirect";
 import { useSessionUser } from "@/components/SessionUserProvider";
 import type { ActionKey } from "@/lib/rbac-catalog";
 import { isIrreducibleRole, type Page } from "@/lib/permissions";
@@ -110,7 +111,19 @@ interface FetchResult {
  * so the callers decide when to apply it.
  */
 async function fetchPermissions(): Promise<FetchResult | null> {
-  const res = await fetch("/api/permissions/me", { cache: "no-store" });
+  // Bounded: a request with no deadline leaves the shell on its splash for ever.
+  // A timeout is answered as "the session is gone", which the caller turns into
+  // one trip to the sign-in screen.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  let res: Response;
+  try {
+    res = await fetch("/api/permissions/me", { cache: "no-store", signal: controller.signal });
+  } catch {
+    return { state: EMPTY, stamp: null, expired: true };
+  } finally {
+    clearTimeout(timer);
+  }
   // A 401 is not «no permissions»: it means the session expired, and telling an
   // accountant «غير مصرح بالدخول — راجع مدير النظام» sends him to the wrong
   // person. A 403 is the real thing: a valid session that lost its access.
@@ -169,9 +182,12 @@ export function PermissionsProvider({ children, initial }: { children: ReactNode
       return;
     }
     if (result.expired) {
-      // Send him to the sign-in screen with a sentence that says what happened.
+      // One trip to the sign-in screen, decided by the tested state machine: it
+      // refuses to navigate when this tab just did, and it refuses to navigate
+      // away from the sign-in screen at all. The old router.replace here could
+      // be dropped mid-flight and left the reader on the splash.
       setLoaded(false);
-      router.replace("/login?expired=1");
+      goToSignIn();
       return;
     }
     stampRef.current = result.stamp;

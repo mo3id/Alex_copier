@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSessionUser } from "@/components/SessionUserProvider";
 import { usePermissions } from "@/components/PermissionsProvider";
 import PrinterLoader from "@/components/PrinterLoader";
 import type { Page } from "@/lib/permissions";
+import { goToSignIn } from "@/lib/sign-in-redirect";
 
 /**
  * Client-side page gate.
@@ -33,6 +34,18 @@ export default function RequirePermission({
   const list = Array.isArray(pages) ? pages : [pages];
   const allowed = list.some((page) => can(page));
 
+  // A boot that never answers is a failure the reader can act on, not a splash
+  // to stare at for ever.
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (ready && status !== "loading") {
+      setStuck(false);
+      return;
+    }
+    const timer = setTimeout(() => setStuck(true), 10_000);
+    return () => clearTimeout(timer);
+  }, [ready, status]);
+
   useEffect(() => {
     if (ready && status === "authenticated" && !allowed && redirect) {
       router.replace("/unauthorized");
@@ -40,9 +53,34 @@ export default function RequirePermission({
   }, [ready, status, allowed, redirect, router]);
 
   // Hold the page back until the answer is known, otherwise a forbidden page
-  // flashes its contents for a frame before the redirect.
+  // flashes its contents for a frame before the redirect. Ten seconds is not a
+  // loading state any more: it says so and offers the ways out.
   if (!ready || status === "loading") {
-    return <PrinterLoader fullScreen label="" />;
+    if (stuck) {
+      return (
+        <div dir="rtl" className="flex min-h-[60vh] flex-col items-center justify-center gap-3 p-6 text-center">
+          <p className="text-sm font-medium text-amber-700">تعذّر تحميل صلاحياتك. اضغط «إعادة المحاولة»، ولو اتكرر سجّل الدخول من جديد.</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            >
+              إعادة المحاولة
+            </button>
+            <button
+              type="button"
+              onClick={() => goToSignIn()}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              تسجيل الدخول
+            </button>
+          </div>
+        </div>
+      );
+    }
+    // No label prop: an empty string killed the loader's own default text.
+    return <PrinterLoader fullScreen />;
   }
 
   if (!allowed) {

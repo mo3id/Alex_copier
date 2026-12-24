@@ -17,10 +17,11 @@ export async function middleware(request: NextRequest) {
   const isPublic = publicPaths.some((p) => pathname.startsWith(p));
 
   if (isPublic) {
-    // لو عايز يفتح login وهو مسجل دخول، رجعه للرئيسية
-    if (token && pathname === "/login") {
-      return NextResponse.redirect(new URL("/", request.url));
-    }
+    // The sign-in page is never redirected away from, whatever the cookie says.
+    // Bouncing a signed-in-looking visitor from /login to / was the second half
+    // of a redirect loop: a cookie the APIs reject (a user that no longer
+    // resolves, a stale session) still read as signed in here, so the shell sent
+    // him to /login and this sent him straight back to the dashboard.
     return NextResponse.next();
   }
 
