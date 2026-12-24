@@ -82,6 +82,10 @@ const routes: RouteCase[] = [
   write("machines/[id]/replace", "POST", () => import("@/app/api/machines/[id]/replace/route"), "machine1"),
   write("investors/[id]", "PUT", () => import("@/app/api/investors/[id]/route"), "investor1"),
   write("hr/employees/[id]", "PUT", () => import("@/app/api/hr/employees/[id]/route"), "employee1"),
+  write("expenses", "POST", () => import("@/app/api/expenses/route")),
+  write("purchases", "POST", () => import("@/app/api/purchases/route")),
+  write("service-requests", "POST", () => import("@/app/api/service-requests/route")),
+  write("settlements", "POST", () => import("@/app/api/settlements/route")),
 ];
 
 function request(c: RouteCase, companyId: string): Request {

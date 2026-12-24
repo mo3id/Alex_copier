@@ -1,5 +1,6 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
+import { crossCompanyResponse } from "@/lib/company-guard";
 import { prisma } from "@/lib/prisma";
 import { parseDayStart, parseDayEnd } from "@/lib/date-input";
 import { claimAudit, auditTransaction } from "@/lib/audit";
@@ -80,6 +81,11 @@ async function POST__raw(request: Request) {
     }
 
     const body = await request.json();
+    const companyDenied = crossCompanyResponse(
+      actor as CompanyScopedActor,
+      typeof body.companyId === "string" ? body.companyId : null,
+    );
+    if (companyDenied) return companyDenied;
 
     // One settlement per save attempt: a repeated submit gets the settlement it
     // already made instead of moving the treasury a second time.

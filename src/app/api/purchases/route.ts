@@ -2,6 +2,7 @@ import { nextDocumentNumber } from "@/lib/document-number";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
+import { crossCompanyResponse } from "@/lib/company-guard";
 import { prisma } from "@/lib/prisma";
 import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -183,7 +184,12 @@ async function POST__raw(request: Request) {
       const authed = await requireAuth();
       return authFailure(authed);
     }
-        const body = await request.json();
+    const body = await request.json();
+    const companyDeniedEarly = crossCompanyResponse(
+      actor as CompanyScopedActor,
+      typeof (body as { companyId?: unknown }).companyId === "string" ? String((body as { companyId?: unknown }).companyId) : null,
+    );
+    if (companyDeniedEarly) return companyDeniedEarly;
     const { items, paymentMethod: rawPaymentMethod, paidAmount: rawPaidAmount, clientRequestId: rawClientRequestId, ...data } = body;
     const clientRequestId = typeof rawClientRequestId === "string" ? rawClientRequestId.trim().slice(0, 120) : "";
     // An unknown method is refused by name. Coercing it to cash posted a payment

@@ -4,6 +4,7 @@ import { TreasuryError, postTreasuryTransaction, requireCompanyTreasury } from "
 import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
+import { crossCompanyResponse } from "@/lib/company-guard";
 import { prisma } from "@/lib/prisma";
 import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -168,6 +169,10 @@ async function PUT__raw(
     const defaultVatRate = raw.isTaxInvoice ? await getGlobalVatRate() : undefined;
     const resolvedTaxRate = resolveTaxRate(raw.isTaxInvoice, raw.taxRate, defaultVatRate);
     const companyId = String(raw.companyId).trim();
+    // Editing an invoice must not move it into another company: the sale itself is
+    // already checked above, and the company named by the edit is checked too.
+    const companyDenied = crossCompanyResponse(actor as CompanyScopedActor, companyId);
+    if (companyDenied) return companyDenied;
     const customerId = String(raw.customerId).trim();
     const orderType = String(raw.orderType).trim() as "MACHINE_SALE" | "SPARE_PART_SALE";
     const paymentMethod = sanitizePaymentMethod(raw.paymentMethod);

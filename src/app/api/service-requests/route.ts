@@ -1,6 +1,7 @@
 import { nextDocumentNumber } from "@/lib/document-number";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
+import { crossCompanyResponse } from "@/lib/company-guard";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -72,6 +73,11 @@ async function POST__raw(request: Request) {
     if (!body || typeof body !== "object") {
       return NextResponse.json({ error: "بيانات الطلب غير صالحة", code: "INVALID_BODY" }, { status: 400 });
     }
+    const companyDeniedEarly = crossCompanyResponse(
+      actor as CompanyScopedActor,
+      typeof (body as { companyId?: unknown }).companyId === "string" ? String((body as { companyId?: unknown }).companyId) : null,
+    );
+    if (companyDeniedEarly) return companyDeniedEarly;
     const { problems, ...rawData } = body as Record<string, unknown> & { problems?: unknown };
     // Whitelist the columns a client may set (never spread the raw body into Prisma).
     const str = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v : undefined);

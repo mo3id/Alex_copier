@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
+import { crossCompanyResponse } from "@/lib/company-guard";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -62,6 +63,8 @@ async function POST__raw(request: Request) {
 
     const body = await request.json();
     const companyId = typeof body.companyId === "string" ? body.companyId : "";
+    const companyDenied = crossCompanyResponse(actor as CompanyScopedActor, companyId);
+    if (companyDenied) return companyDenied;
     // A repeated save must not pay the money out twice: the same form sends the same
     // id, and the second attempt gets the expense the first one already made.
     const clientRequestId =
