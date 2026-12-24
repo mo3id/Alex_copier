@@ -330,7 +330,8 @@
     "loadFailed": "Could not load the data. Check the connection and try again.",
     "resultsCount": "Results",
     "total": "Total",
-    "datePlaceholder": "dd/mm/yyyy"
+    "datePlaceholder": "dd/mm/yyyy",
+    "openCalendar": "Open the calendar"
   },
   "pagination": {
     "showing": "Showing",

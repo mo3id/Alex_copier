@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Calendar } from "lucide-react";
+import { useI18n } from "@/i18n/context";
 
 /**
  * A date field that reads day/month/year, like every other date on the screen.
@@ -84,8 +86,10 @@ export default function DateField({
   "aria-invalid": ariaInvalid,
   onBlur,
 }: DateFieldProps) {
+  const { t } = useI18n();
   const autoId = useId();
   const fieldId = id || autoId;
+  const pickerRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(() => toDisplayDate(value));
   const [invalid, setInvalid] = useState(false);
 
@@ -116,7 +120,26 @@ export default function DateField({
     if (iso !== value) onChange(iso);
   };
 
+  /**
+   * The calendar button. It opens the browser's own date picker — the native
+   * sheet on a phone — and whatever is picked comes back as an ISO date, so the
+   * field still reads day/month/year. Typing stays available for anyone who
+   * prefers it, and the button is a real button, so it is reachable by Tab and
+   * opened by Enter or Space like every other control.
+   */
+  const openPicker = () => {
+    const picker = pickerRef.current;
+    if (!picker) return;
+    try {
+      picker.showPicker();
+    } catch {
+      picker.focus();
+      picker.click();
+    }
+  };
+
   return (
+    <span className="relative flex items-center">
     <input
       id={fieldId}
       name={name}
@@ -149,8 +172,28 @@ export default function DateField({
       }}
       className={
         className ??
-        "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        "w-full rounded-lg border border-gray-300 px-3 py-2 pe-9 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
       }
     />
+    <input
+      ref={pickerRef}
+      type="date"
+      tabIndex={-1}
+      aria-hidden
+      value={ISO.test(value) ? value : ""}
+      onChange={(event) => onChange(event.target.value)}
+      className="pointer-events-none absolute h-0 w-0 opacity-0"
+    />
+    <button
+      type="button"
+      onClick={openPicker}
+      disabled={disabled}
+      aria-label={t("common.openCalendar")}
+      title={t("common.openCalendar")}
+      className="absolute end-1 inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+    >
+      <Calendar size={15} />
+    </button>
+    </span>
   );
 }

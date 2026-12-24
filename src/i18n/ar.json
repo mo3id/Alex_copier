@@ -330,7 +330,8 @@
     "loadFailed": "تعذر تحميل البيانات. تحقق من الاتصال ثم أعد المحاولة.",
     "resultsCount": "عدد النتائج",
     "total": "الإجمالي",
-    "datePlaceholder": "يوم/شهر/سنة"
+    "datePlaceholder": "يوم/شهر/سنة",
+    "openCalendar": "افتح التقويم"
   },
   "returns": {
     "title": "المرتجعات",

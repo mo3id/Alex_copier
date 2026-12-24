@@ -46,6 +46,18 @@ describe("dates read day/month/year", () => {
     expect(toIsoDate("")).toBe("");
   });
 
+  it("the calendar button is there, named, and opens the browser's picker", () => {
+    // The accountants pick a date from a calendar; typing stays available for
+    // anyone who prefers it, and both end up as a day-first value.
+    const field = readFileSync("src/components/DateField.tsx", "utf8");
+    expect(field).toContain("showPicker()");
+    expect(field).toContain('<button');
+    expect(field).toContain('type="button"');
+    expect(field).toContain('aria-label={t("common.openCalendar")}');
+    // The picker itself is the native one, so a phone gets its own date sheet.
+    expect(field).toContain('type="date"');
+  });
+
   it("refuses a day that does not exist instead of rolling it over", () => {
     expect(toIsoDate("31/02/2026")).toBeNull();
     expect(toIsoDate("32/01/2026")).toBeNull();
