@@ -51,6 +51,8 @@ const AR = {
     todayEmpty: "لا حركة على الخزائن اليوم",
     todayIn: "داخل النهاردة",
     todayOut: "خارج النهاردة",
+    grossLine: "الإجمالي قبل العكس",
+    reversedNote: "الأرقام فوق للحركة السارية بس — الحركات المعكوسة وسندات عكسها مش محسوبة فيها.",
     treasury: "الخزينة",
     company: "الشركة",
     shared: "خزينة مشتركة",
@@ -307,6 +309,8 @@ const EN: { [K in keyof typeof AR]: unknown } = {
     todayEmpty: "No movement today",
     todayIn: "In today",
     todayOut: "Out today",
+    grossLine: "Gross, before reversals",
+    reversedNote: "The figures above are live movements only — reversed vouchers and their reversal vouchers are not counted.",
     treasury: "Treasury",
     company: "Company",
     shared: "Shared treasury",
@@ -530,7 +534,7 @@ export type DashboardLabels = {
   cash: Record<
     | "title" | "subtitle" | "total" | "totalHint" | "in" | "out" | "net" | "movements" | "today" | "todayEmpty"
     | "treasury" | "company" | "shared" | "negativeTitle" | "negativeBody" | "empty" | "details"
-    | "todayIn" | "todayOut" | "transfers" | "pending" | "sharedTotal",
+    | "todayIn" | "todayOut" | "transfers" | "pending" | "sharedTotal" | "grossLine" | "reversedNote",
     string
   >;
   companyTreasury: Record<

@@ -48,6 +48,14 @@ export interface CashBlock {
   todayIn: number;
   todayOut: number;
   todayCount: number;
+  /**
+   * Every row that touched the box, cancellations included. The cards above
+   * read live money only; this is the figure to show when someone wants the
+   * gross, and it is never called «صافي».
+   */
+  gross?: { in: number; out: number; todayIn: number; todayOut: number };
+  /** How much of the gross is a voucher that was reversed, or its reversal. */
+  reversed?: { in: number; out: number; todayIn: number; todayOut: number };
   negative: { id: string; name: string; balance: number }[];
   negativeTotal: number;
   /** Transfers between our own boxes, reported apart from in/out. */

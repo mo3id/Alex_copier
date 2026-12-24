@@ -88,6 +88,30 @@ export default function CashSection({
         </div>
       </div>
 
+      {/* The cards above count live money. Whoever wants the gross figure gets
+          it named as gross, with the reversed share spelled out, so the same
+          number never appears twice under two labels. */}
+      {data.gross &&
+        (data.reversed?.in ||
+          data.reversed?.out ||
+          data.gross.in !== data.in ||
+          data.gross.out !== data.out) && (
+          <div className="mb-4 rounded-xl border border-amber-100 bg-amber-50/60 px-3 py-2 text-[11px] text-amber-900">
+            <p className="font-semibold">
+              {labels.cash.grossLine}: {labels.cash.in} <span className="tabular-nums">{money(data.gross.in, locale)}</span> ·{" "}
+              {labels.cash.out} <span className="tabular-nums">{money(data.gross.out, locale)}</span>
+              {typeof data.gross.todayIn === "number" && (
+                <>
+                  {" — "}
+                  {labels.cash.todayIn} <span className="tabular-nums">{money(data.gross.todayIn, locale)}</span> ·{" "}
+                  {labels.cash.todayOut} <span className="tabular-nums">{money(data.gross.todayOut, locale)}</span>
+                </>
+              )}
+            </p>
+            <p className="mt-0.5">{labels.cash.reversedNote}</p>
+          </div>
+        )}
+
       <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2 text-[11px] text-slate-600">
         <span>
           {labels.cash.transfers}:{" "}
