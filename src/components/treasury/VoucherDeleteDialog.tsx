@@ -20,6 +20,11 @@ export type VoucherDeleteTarget = {
   id: string;
   voucherNumber?: string | null;
   voucherType?: string | null;
+  /** Named in the dialog so the person sees what is being removed, not just that
+   *  "the financial effect will be reversed". */
+  amount?: number | null;
+  treasuryName?: string | null;
+  direction?: "IN" | "OUT" | string | null;
   isReversed?: boolean | null;
   reversedTransactionId?: string | null;
   reversalOriginalDeleted?: boolean | null;
@@ -90,6 +95,23 @@ export default function VoucherDeleteDialog({
       open={Boolean(voucher)}
       title={t("ui.deleteVoucherP1", { p1: voucher?.voucherNumber ?? "" })}
       consequences={[
+        // What is being deleted, named: the voucher kind, its amount and the
+        // treasury it moved. A generic "the financial effect will be reversed"
+        // asks the person to remember which row they clicked.
+        ...(voucher && typeof voucher.amount === "number"
+          ? [
+              t("ui.deletingVoucherNamed", {
+                p1:
+                  voucher.voucherType === "TRANSFER"
+                    ? t("ui.aTransferBetweenTwoTreasuries")
+                    : voucher.voucherType === "RECEIPT"
+                      ? t("ui.aReceiptVoucher")
+                      : t("ui.aPaymentVoucher"),
+                p2: voucher.amount,
+                p3: voucher.treasuryName || t("ui.theDefaultTreasury"),
+              }),
+            ]
+          : []),
         voucher?.reversalOriginalDeleted
           ? t("ui.theOriginalVoucherOfThis")
           : voucher?.isReversed || voucher?.reversedTransactionId

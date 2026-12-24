@@ -4516,7 +4516,11 @@
     "theSettlementMovesFromLegacy": "• التسوية هتتحقق وبتتحرك على الخزينة ورصيد العميل، والقيد بيترحّل معاها.",
     "confirmThisVoucher": "راجع السند قبل الحفظ: {p3} بمبلغ {p1} ج.م {p4} «{p2}». هل تريد المتابعة؟",
     "intoTheTreasury": "داخل خزنة",
-    "outOfTheTreasury": "خارج من خزنة"
+    "outOfTheTreasury": "خارج من خزنة",
+    "deletingVoucherNamed": "هيتحذف سند {p1} بمبلغ {p2} ج.م على خزنة «{p3}» — وأثره المالي هيتعكس، ورصيد الخزينة والحسابات المرتبطة هيرجع زي ما كان.",
+    "aReceiptVoucher": "قبض",
+    "aPaymentVoucher": "صرف",
+    "aTransferBetweenTwoTreasuries": "تحويل بين خزينتين"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

@@ -45,6 +45,18 @@ describe("the settlement screen", () => {
   });
 });
 
+describe("the treasury voucher delete dialog", () => {
+  it("names the amount, the treasury and the kind of voucher", () => {
+    const dialog = readFileSync(
+      join(process.cwd(), "src/components/treasury/VoucherDeleteDialog.tsx"),
+      "utf8",
+    );
+    expect(dialog).toContain("deletingVoucherNamed");
+    expect(dialog).toContain("voucher.amount");
+    expect(dialog).toContain("voucher.treasuryName");
+  });
+});
+
 describe("the treasury voucher confirmation", () => {
   it("names the amount, the treasury and the direction", () => {
     expect(voucher).toContain("confirmThisVoucher");

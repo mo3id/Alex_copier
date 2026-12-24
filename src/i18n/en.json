@@ -4516,7 +4516,11 @@
     "theSettlementMovesFromLegacy": "• The settlement becomes verified, the treasury and the customer balance move, and the entry posts with it.",
     "confirmThisVoucher": "Check the voucher before saving: {p3} of {p1} EGP {p4} \"{p2}\". Continue?",
     "intoTheTreasury": "into treasury",
-    "outOfTheTreasury": "out of treasury"
+    "outOfTheTreasury": "out of treasury",
+    "deletingVoucherNamed": "A {p1} of {p2} EGP in treasury \"{p3}\" will be deleted — its financial effect is reversed and the treasury and linked accounts go back as they were.",
+    "aReceiptVoucher": "receipt voucher",
+    "aPaymentVoucher": "payment voucher",
+    "aTransferBetweenTwoTreasuries": "transfer between two treasuries"
   },
   "guides": {
     "contentsNav": "Guides contents",

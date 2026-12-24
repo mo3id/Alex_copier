@@ -2972,7 +2972,16 @@ export default function TreasuryPage() {
       />
 
       <VoucherDeleteDialog
-        voucher={deleteTx}
+        voucher={
+          deleteTx
+            ? {
+                ...deleteTx,
+                amount: deleteTx.amount,
+                treasuryName: deleteTx.treasury?.name ?? null,
+                direction: deleteTx.direction,
+              }
+            : null
+        }
         onClose={() => setDeleteTx(null)}
         onRefused={(message, voucher) => {
           setVoucherDeleteBlocked({ name: voucher.voucherNumber || "", message });
