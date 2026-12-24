@@ -211,3 +211,17 @@ describe("the approval path uses the choice", () => {
     expect(guides).toContain("credit on the customer's account");
   });
 });
+
+describe("the dialog labels are words, not dictionary keys", () => {
+  it("the return number uses the key that exists in both dictionaries", () => {
+    const page = read("src/app/(dashboard)/returns/page.tsx");
+    // The live screen showed «returns.returnNumber» to the accountant: the key
+    // was never in the dictionaries. `returns.documentNumber` is «رقم المرتجع».
+    expect(page).not.toContain('t("returns.returnNumber")');
+    expect(page).toContain('t("returns.documentNumber")');
+    const ar = JSON.parse(read("src/i18n/ar.json"));
+    const en = JSON.parse(read("src/i18n/en.json"));
+    expect(ar.returns.documentNumber).toBe("رقم المرتجع");
+    expect(en.returns.documentNumber).toBeTruthy();
+  });
+});

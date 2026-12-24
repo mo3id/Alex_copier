@@ -1309,7 +1309,7 @@ export default function ReturnsPage() {
             <div className="space-y-4">
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm">
                 <p>
-                  <span className="text-gray-500">{t("returns.returnNumber")}:</span>{" "}
+                  <span className="text-gray-500">{t("returns.documentNumber")}:</span>{" "}
                   <span className="font-medium">{settleTarget.returnNumber ?? settleTarget.id}</span>
                 </p>
                 <p>
