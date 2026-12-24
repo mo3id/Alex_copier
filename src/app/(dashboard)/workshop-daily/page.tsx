@@ -621,8 +621,11 @@ export default function WorkshopDailyPage() {
 
   // A movement that already has a reversal row next to it cannot be reversed
   // again; the server refuses it too, but the button should not invite it.
+  // The day the page works on and the day being looked at both count: opening
+  // another open day showed a "reverse" button on a movement that was already
+  // reversed there, because only the current day's rows were checked.
   const reversedIds = new Set(
-    (data?.book?.transactions ?? [])
+    [...(data?.book?.transactions ?? []), ...(dayDetail?.transactions ?? [])]
       .map((row) => (row as { reversesTransactionId?: string | null }).reversesTransactionId)
       .filter((id): id is string => Boolean(id)),
   );
@@ -744,10 +747,16 @@ export default function WorkshopDailyPage() {
                     <span className="text-xs text-red-600">
                       {t("workshopDaily.cashboxBalance")}: <span dir="ltr">{fmtMoney(d.totals.remaining)}</span>
                     </span>
+                    <button
+                      onClick={() => openDayDetails(d.id)}
+                      className="ms-auto inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50"
+                    >
+                      <Eye size={14} className="shrink-0" />{t("workshopDaily.viewDay")}
+                    </button>
                     {canClose && (
                       <button
                         onClick={() => openCloseForm(d.id, d.totals)}
-                        className="ms-auto inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100"
                       >
                         <Lock size={14} className="shrink-0" />{t("workshopDaily.closeThisDay")}
                       </button>
@@ -985,9 +994,16 @@ export default function WorkshopDailyPage() {
                         <td className="px-4 py-2 text-sm text-slate-600">{b.handoverTo || "—"}</td>
                         <td className="px-4 py-2 text-sm">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openDayDetails(b.id);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                            >
                               <Eye size={14} className="shrink-0" />{t("workshopDaily.viewDay")}
-                            </span>
+                            </button>
                             {b.status === "OPEN" && canClose && (
                               <button
                                 onClick={(e) => {
