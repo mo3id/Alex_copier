@@ -99,7 +99,7 @@ export async function buildCustomerStatement(
     }),
     prisma.returnTransaction.findMany({
       where: { customerId, type: "SALE_RETURN", status: { in: ["APPROVED", "COMPLETED"] } },
-      select: { id: true, total: true, createdAt: true, reason: true, status: true, companyId: true },
+      select: { id: true, total: true, createdAt: true, reason: true, status: true, companyId: true, returnNumber: true },
       orderBy: { createdAt: "asc" },
     }),
     prisma.settlement.findMany({
@@ -264,7 +264,9 @@ export async function buildCustomerStatement(
       id: r.id,
       type: "RETURN",
       date: r.createdAt.toISOString(),
-      ref: r.reason,
+      // The document number, not the reason: a statement line the accountant
+      // cannot trace to a document is a line he has to phone about.
+      ref: r.returnNumber ?? r.reason,
       description: r.reason,
       debit: 0,
       credit: r.total,

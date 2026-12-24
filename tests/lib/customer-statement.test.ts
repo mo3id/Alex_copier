@@ -54,6 +54,7 @@ const ret = (id: string, total: number, overrides: Record<string, unknown> = {})
   total,
   createdAt: D("2026-01-11"),
   reason: null,
+  returnNumber: `RT-${id}`,
   status: "APPROVED",
   ...overrides,
 });
@@ -200,6 +201,17 @@ describe("customer-statement", () => {
     // names the 9000 the card still claims.
     expect(s?.closingBalance).toBe(0);
     expect(s?.cardDifference).toBe(-9000);
+  });
+
+  it("carries the return document number on the statement line, not the reason", async () => {
+    seed({
+      findUnique: customer({ totalDebt: 1000, remainingDebt: 0 }),
+      returns: [ret("r-9", 1000, { reason: "بضاعة تالفة" })],
+    });
+    const s = await buildCustomerStatement("cust-1");
+    const returnRow = s?.rows.find((r) => r.type === "RETURN");
+    // "مرتجع — — 1,000": the accountant needs the document, not the excuse.
+    expect(returnRow?.ref).toBe("RT-r-9");
   });
 
   it("pushes payments, approved returns, and collected settlements to credit", async () => {

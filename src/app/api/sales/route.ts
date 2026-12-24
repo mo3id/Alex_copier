@@ -777,7 +777,10 @@ async function POST__raw(request: Request) {
       if (creditSplit.cashUpfront > 0) {
         await postSaleReceiptToTreasury(tx as never, {
           companyId,
-          customerId,
+          // The saved order's customer, not the request's: a walk-in sale sent
+          // without a customer left the receipt with no party at all, so the
+          // treasury statement could not say who paid.
+          customerId: order.customerId ?? customerId,
           orderId: order.id,
           invoiceNumber: order.invoiceNumber,
           amount: creditSplit.cashUpfront,
