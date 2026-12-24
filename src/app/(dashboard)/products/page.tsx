@@ -101,7 +101,9 @@ export default function ProductsPage() {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
-  const [activeFilter, setActiveFilter] = useState("");
+  // Archived products are out of the list and out of the cards by default: the
+  // counter said 517 above a table that showed 516, and the extra one was archived.
+  const [activeFilter, setActiveFilter] = useState("true");
   const [showForm, setShowForm] = useState(false);
   // The page is readable by roles that may not write to it, so the write
   // buttons follow the permission matrix instead of appearing for everyone.

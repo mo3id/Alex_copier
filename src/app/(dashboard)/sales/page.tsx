@@ -1345,10 +1345,13 @@ export default function SalesPage() {
           ? `\nعلى الفاتورة تحصيل ${formatNumberAr(collected)} ج.م. — هنعكس سندات القبض ونرجّع المبلغ من الخزينة في نفس الخطوة.`
           : `\nIt has ${formatNumberAr(collected)} EGP collected on it; the receipts will be reversed and the cash taken back out of the treasury in the same step.`)
       : "";
+    // The amount going back out of the treasury is named before the confirm, on
+    // the internal sale too: the accountant is approving a cash movement.
     const deleteMessage = order.isIntercompany
       ? (dir === "rtl"
-          ? t("ui.invoiceP1P2TheReceived", { p1: ref, p2: customerName ? t("ui.forTheCustomerP1", { p1: customerName }) : "" })
-          : `Intercompany sale ${ref}${customerName ? ` for customer "${customerName}"` : ""} will be deleted. Destination purchases and both treasury vouchers (receipt and payment) will also be reversed, stock restored, and customer balance updated.`)
+          ? `${t("ui.invoiceP1P2TheReceived", { p1: ref, p2: customerName ? t("ui.forTheCustomerP1", { p1: customerName }) : "" })}${collectionsLine}`
+          : `${t("ui.invoiceP1P2TheReceived", { p1: ref, p2: customerName ? t("ui.forTheCustomerP1", { p1: customerName }) : "" })}${collectionsLine}`
+          )
       : (dir === "rtl"
           ? `${t("ui.invoiceP1P2WillBe", { p1: ref, p2: customerName ? t("ui.forTheCustomerP1", { p1: customerName }) : "" })}${collectionsLine}`
           : `Sale ${ref}${customerName ? ` for customer "${customerName}"` : ""} will be deleted. Stock will be restored, the treasury receipt reversed, and the customer balance updated.${collectionsLine}`);

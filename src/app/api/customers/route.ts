@@ -158,15 +158,17 @@ async function GET__raw(request?: Request) {
       const scopeClauses: Record<string, unknown>[] = [];
       if (where) scopeClauses.push(where);
       if (typeFilter) scopeClauses.push({ customerType: typeFilter });
+      // The archived switch: 0 = the living rows (the screen's default), 1 = the
+      // archived ones, all = both. A row that was archived used to leave every
+      // list with no way back to it. It belongs to the base scope, not just the
+      // list: the tab counters read the base and counted archived rows, so
+      // «الكل (8)» sat above a table of 7.
+      const archivedParam = (params.get("archived") ?? "").trim();
+      if (archivedParam === "1") scopeClauses.push({ isActive: false });
+      else if (archivedParam === "0") scopeClauses.push({ isActive: true });
       const baseWhere = scopeClauses.length > 0 ? { AND: scopeClauses } : {};
 
       const clauses = [...scopeClauses];
-      // The archived switch: 0 = the living rows (the screen's default), 1 = the
-      // archived ones, all = both. A row that was archived used to leave every
-      // list with no way back to it.
-      const archivedParam = (params.get("archived") ?? "").trim();
-      if (archivedParam === "1") clauses.push({ isActive: false });
-      else if (archivedParam === "0") clauses.push({ isActive: true });
       if (q) {
         clauses.push({
           OR: [
