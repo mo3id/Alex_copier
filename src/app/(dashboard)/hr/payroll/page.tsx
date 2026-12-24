@@ -872,9 +872,15 @@ export default function ComprehensivePayrollPage() {
       // draft run could not be removed at all. The refusal now opens the cancel
       // dialog on the run the user was trying to delete.
       if (res.status === 409 && data?.canCancel) {
-        toastError(data.error || "الكشف ده ليه أثر مالي، فمش بيتمسح — بيتلغى ويرجع مسودة.");
-        setCancelTarget({ id: runId, label: periodLabel || "الكشف" });
-        setCancelReason("");
+        // Opening the cancel dialog straight from the confirm that just closed
+        // was swallowed, so the refusal showed nothing on screen. The reason
+        // stays on the page with a button that opens the dialog when it can.
+        setDeleteBlocked({
+          runId,
+          message: String(data.error || "الكشف ده ليه أثر مالي، فمش بيتمسح — بيتلغى ويرجع مسودة."),
+          label: periodLabel || "الكشف",
+        });
+        toastError(String(data.error || "الكشف ده ليه أثر مالي، فمش بيتمسح — بيتلغى ويرجع مسودة."));
         return;
       }
       if (!res.ok) throw new Error(data.error || "فشل حذف الكشف");
@@ -894,6 +900,9 @@ export default function ComprehensivePayrollPage() {
   // settings-tab check answers for whichever company that tab is on, which is
   // how a run on a company without accounts used to fail with no warning.
   const [lockBlockedMessage, setLockBlockedMessage] = useState<string | null>(null);
+  // A delete refused because the sheet moved money: the reason and the way
+  // through stay on the page, not in a toast that disappears.
+  const [deleteBlocked, setDeleteBlocked] = useState<{ runId: string; message: string; label: string } | null>(null);
   const [printRunTarget, setPrintRunTarget] = useState<PayrollRun | null>(null);
   const [printRunScope, setPrintRunScope] = useState("__current__");
   const [printRunBusy, setPrintRunBusy] = useState(false);
@@ -1604,6 +1613,33 @@ export default function ComprehensivePayrollPage() {
                     {t("ui.chooseTheAccountsFromThe")}
                   </button>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {deleteBlocked && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              <p className="font-semibold">مش هينفع يتمسح — الكشف ليه أثر مالي</p>
+              <p className="mt-1 whitespace-pre-line">{deleteBlocked.message}</p>
+              <div className="mt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCancelTarget({ id: deleteBlocked.runId, label: deleteBlocked.label });
+                    setCancelReason("");
+                    setDeleteBlocked(null);
+                  }}
+                  className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                >
+                  إلغاء الكشف بسبب
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteBlocked(null)}
+                  className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                >
+                  {t("ui.close")}
+                </button>
               </div>
             </div>
           )}

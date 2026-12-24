@@ -724,6 +724,17 @@ export async function approvePayrollRun(runId: string, actorId?: string) {
   // there is left exactly as it is.
   await ensurePayrollAccounts(run.companyId);
 
+  // The mapping is checked before the entry, not after it. Approving posts the
+  // accrual, and locking validates the same accounts: with a missing treasury or
+  // bank account the sheet ended up posted but unlocked — an entry in the books
+  // and a run stuck on «معتمد». Nothing is posted unless the accounts are whole.
+  const mapping = await validatePayrollAccountMapping(run.companyId);
+  if (!mapping.isValid) {
+    throw new Error(
+      `مش هنعتمد الكشف لأن حسابات الرواتب مش مكتملة، ومفيش أي قيد هيتعمل قبل ما تتظبط:\n- ${mapping.missingAccounts.join("\n- ")}`,
+    );
+  }
+
   // Approving is the moment the sheet becomes a liability, so this is where the
   // accrual is posted. Calculating only computes: a draft sheet used to post an
   // entry the moment it was calculated, so the ledger claimed payables for a

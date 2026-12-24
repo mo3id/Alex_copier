@@ -72,7 +72,15 @@ async function DELETE__raw(
   const { id } = await params;
   const existing = await prisma.treasury.findUnique({
     where: { id },
-    include: { _count: { select: { transactions: { where: { isDeleted: false } } } } },
+    // Only vouchers that still move money block a delete. A cancelled or
+    // soft-deleted voucher is history: counting it made a treasury with a
+    // zero balance and no live movement impossible to delete, and the message
+    // then said it had «1 حركة سارية» while the list showed none.
+    include: {
+      _count: {
+        select: { transactions: { where: { isDeleted: false, status: { not: "CANCELLED" } } } },
+      },
+    },
   });
   if (!existing) {
     return NextResponse.json({ error: "الخزينة غير موجودة", code: "TREASURY_NOT_FOUND" }, { status: 404 });

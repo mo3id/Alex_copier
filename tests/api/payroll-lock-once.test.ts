@@ -56,7 +56,7 @@ vi.mock("@/lib/services/hr/hr-settings-service", () => ({
   DEFAULT_TAX_BRACKETS: [],
 }));
 
-const { lockPayrollRun } = await import("@/lib/services/hr/payroll-service");
+const { lockPayrollRun, approvePayrollRun } = await import("@/lib/services/hr/payroll-service");
 
 const runRow = (overrides: Record<string, unknown> = {}) => ({
   id: "run1",
@@ -128,5 +128,20 @@ describe("a payroll run is locked once, and says so", () => {
     await lockPayrollRun("run1", "user1");
     expect(mocks.journals).toHaveLength(0);
     expect(mocks.updates.some((update) => update.status === "LOCKED")).toBe(true);
+  });
+
+  it("refuses to approve when the payroll accounts are incomplete, and posts nothing", async () => {
+    // Approving posts the accrual, and the lock then validates the same
+    // accounts. With a missing treasury account the sheet was posted but never
+    // locked: an entry in the books and a run stuck on «معتمد».
+    mocks.validatePayrollAccountMapping.mockResolvedValue({
+      isValid: false,
+      accountIds: {},
+      missingAccounts: ["حساب الخزينة / البنك"],
+    });
+    mocks.db.payrollRun.findUnique.mockResolvedValue(runRow({ status: "CALCULATED" }));
+    mocks.db.account = { count: vi.fn(async () => 4) };
+    await expect(approvePayrollRun("run1", "user1")).rejects.toThrow(/حسابات الرواتب/);
+    expect(mocks.journals).toHaveLength(0);
   });
 });

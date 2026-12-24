@@ -184,6 +184,31 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
     );
   });
 
+  it("deletes a treasury whose only voucher is cancelled or soft-deleted", async () => {
+    // A treasury with a zero balance and one cancelled voucher was impossible to
+    // delete: the guard counted history as live movement and said «فيها 1 حركة
+    // سارية» while the voucher list showed none.
+    mocks.requireAction.mockResolvedValue(gmUser);
+    mocks.prisma.treasury.findUnique.mockResolvedValue({
+      id: "tr-test-2",
+      companyId: "company1",
+      _count: { transactions: 0 },
+    });
+    mocks.prisma.treasury.delete.mockResolvedValue({ id: "tr-test-2" });
+
+    const res = await deleteTreasury(
+      new Request("http://localhost/api/treasury/tr-test-2?force=true", { method: "DELETE" }),
+      { params: Promise.resolve({ id: "tr-test-2" }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ deleted: true });
+    expect(mocks.prisma.treasury.delete).toHaveBeenCalledWith({ where: { id: "tr-test-2" } });
+    // The count the guard reads excludes cancelled and soft-deleted vouchers.
+    const countWhere = mocks.prisma.treasury.findUnique.mock.calls.at(-1)?.[0]?.include?._count?.select?.transactions?.where;
+    expect(countWhere).toMatchObject({ isDeleted: false, status: { not: "CANCELLED" } });
+  });
+
   it("DELETE /api/treasury/[id] refuses force=true with 409 TREASURY_HAS_LIVE_VOUCHERS when live transactions exist", async () => {
     mocks.requireAction.mockResolvedValue(gmUser);
     mocks.prisma.treasury.findUnique.mockResolvedValue({
