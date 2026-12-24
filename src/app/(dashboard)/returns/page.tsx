@@ -81,6 +81,8 @@ interface InvoiceOption {
   createdAt?: string | null;
   status?: string | null;
   total?: number;
+  paidAmount?: number | null;
+  creditUsed?: number | null;
   discount?: number | null;
   discountType?: string | null;
   taxRate?: number | null;
@@ -378,6 +380,34 @@ export default function ReturnsPage() {
 
   const invoiceAvailableItems = selectedInvoice?.items.filter((item) => item.availableQuantity > 0) ?? [];
 
+  // What this return is worth right now, and how the approval will split it.
+  // The server pays back only what the customer really paid; the rest of the
+  // return clears his balance. Saying the numbers here is the difference
+  // between an accountant who knows what the voucher will be and one who finds
+  // out after the fact.
+  const expectedReturnValue = (() => {
+    if (form.type !== "SALE_RETURN" || !selectedInvoice) return 0;
+    let sum = 0;
+    for (const line of lines) {
+      const invoiceItem = selectedInvoice.items.find((item) => item.productId === line.productId);
+      if (!invoiceItem) continue;
+      const qty = Math.max(1, Number(line.quantity) || 0);
+      const value = invoiceUnitValue(selectedInvoice, invoiceItem, qty);
+      if (value) sum += value.total;
+    }
+    return Math.round(sum * 100) / 100;
+  })();
+
+  const expectedRefundSplit = (() => {
+    if (!selectedInvoice || expectedReturnValue <= 0) return null;
+    const invoiceTotal = Number(selectedInvoice.total ?? 0);
+    const cashPaid = Math.max(0, Number(selectedInvoice.paidAmount ?? 0) - Number(selectedInvoice.creditUsed ?? 0));
+    const nonCashPool = Math.max(0, invoiceTotal - cashPaid);
+    const toDebt = Math.min(expectedReturnValue, nonCashPool);
+    const cash = Math.round((expectedReturnValue - toDebt) * 100) / 100;
+    return { cash, toDebt: Math.round(toDebt * 100) / 100 };
+  })();
+
   const updateLine = (key: string, patch: Partial<ReturnLine>) => {
     setLines((prev) => prev.map((line) => (line.key === key ? { ...line, ...patch } : line)));
   };
@@ -635,7 +665,7 @@ export default function ReturnsPage() {
   const handleStatusChange = async (
     id: string,
     status: string,
-    overdraft: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string } = {},
+    overdraft: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string; allowNegativeStock?: boolean } = {},
     extra: { treasuryId?: string } = {},
   ) => {
     try {
@@ -646,6 +676,23 @@ export default function ReturnsPage() {
       });
       if (res.status === 409) {
         const data = await res.json().catch(() => ({}));
+        if (data?.code === "NEGATIVE_STOCK_CONFIRM_REQUIRED") {
+          // The reversal takes units back out and the store may not have them.
+          // Refusing made a wrong return permanent, so the question is asked
+          // with the numbers and the reversal goes through on a clear yes.
+          const confirmed = await confirmAction({
+            title: t("ui.reverseTheApproval"),
+            message: apiErrorMessage(data, t),
+            confirmLabel: t("ui.continueAndSave"),
+            dismissOnBackdrop: false,
+          });
+          if (!confirmed) {
+            toastError(t("common.cancelledNotice"));
+            return;
+          }
+          await handleStatusChange(id, status, { ...overdraft, allowNegativeStock: true }, extra);
+          return;
+        }
         if (isInsufficientFunds(data)) {
           // A sales-return refund pays cash out of the treasury: the numbers
           // come from the server and the reason is required before it posts.
@@ -941,11 +988,21 @@ export default function ReturnsPage() {
           )}
 
           {form.companyId && !optionsLoading && (
-            <p className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
-              {form.type === "SALE_RETURN"
-                ? t("ui.theQuantityWillBeAdded")
-                : t("ui.theQuantityWillBeDeducted")}
-            </p>
+            <div className="space-y-1.5">
+              <p className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
+                {form.type === "SALE_RETURN"
+                  ? t("ui.theQuantityWillBeAdded")
+                  : t("ui.theQuantityWillBeDeducted")}
+              </p>
+              {expectedRefundSplit && expectedRefundSplit.cash + expectedRefundSplit.toDebt > 0 && (
+                <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-900">
+                  {t("ui.refundSplitExpected", {
+                    p1: formatNumberAr(expectedRefundSplit.cash),
+                    p2: formatNumberAr(expectedRefundSplit.toDebt),
+                  })}
+                </p>
+              )}
+            </div>
           )}
 
           {/* ت21 — the return is valued at the order line's price, so the

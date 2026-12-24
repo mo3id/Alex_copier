@@ -64,6 +64,10 @@ async function GET__raw(request: Request) {
       createdAt: order.createdAt,
       status: order.status,
       total: order.total,
+      // What the customer actually handed over, so the screen can say how much
+      // of a return comes back as cash and how much clears the balance.
+      paidAmount: order.paidAmount,
+      creditUsed: order.creditUsed,
       discount: order.discount,
       discountType: order.discountType,
       taxRate: order.taxRate,

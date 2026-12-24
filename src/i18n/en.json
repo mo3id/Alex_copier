@@ -3326,7 +3326,7 @@
     "thisCustomerHasNoInvoices": "This customer has no invoices in this company.",
     "thisSupplierHasNoInvoices": "This supplier has no invoices in this company.",
     "p1Egp_5": "— {p1} EGP",
-    "theQuantityWillBeAdded": "The quantity will be added to stock and the amount deducted from the company account. A cash invoice is refunded in cash from the treasury, and a credit one reduces the customer's debt.",
+    "theQuantityWillBeAdded": "The quantity goes back into stock. On approval the value clears the customer's balance, and anything he already paid above what is still owed comes back to him in cash from the treasury with an automatic payment voucher.",
     "theQuantityWillBeDeducted": "The quantity will be deducted from stock, the amount added to the company account, and the amount due to the supplier reduced.",
     "addAProduct": "Add a product",
     "everyItemOnThisInvoice": "Every item on this invoice has already been returned; nothing is left to return.",
@@ -4444,7 +4444,8 @@
     "theServerDidNotAnswerInTime": "The server did not answer within 30 seconds. Check the connection and retry — the delete is not confirmed.",
     "addAtLeastOneInvoiceItem": "Add at least one line to the invoice: pick the product, the quantity and the price.",
     "discountExceedsTotal": "The discount of {p1} EGP is more than the lines total of {p2} EGP. Lower it or remove it.",
-    "discountPercentTooHigh": "The discount of {p1}% is more than 100%. Lower it or remove it."
+    "discountPercentTooHigh": "The discount of {p1}% is more than 100%. Lower it or remove it.",
+    "refundSplitExpected": "Expected on approval: {p1} EGP back to the customer in cash from the treasury, and {p2} EGP cleared from his balance. (Earlier approved returns on the same invoice reduce the cash part.)"
   },
   "guides": {
     "contentsNav": "Guides contents",

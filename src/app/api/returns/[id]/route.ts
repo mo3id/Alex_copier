@@ -53,6 +53,48 @@ async function negativeStockFailure(
   );
 }
 
+/**
+ * Reversing an approved sale return takes the units back out of the store, and
+ * they may already be sold. Refusing outright left a wrong return with no way
+ * back — the accountant's mistake was permanent. The reversal asks once, with
+ * the numbers, and goes through when the person says the balance may go
+ * negative. Every other stock guard keeps refusing.
+ */
+class ReversalStockConfirmation extends Error {
+  constructor(
+    readonly text: string,
+    readonly available: number,
+    readonly quantity: number,
+    readonly warehouseName: string | null,
+    readonly productName: string | null,
+  ) {
+    super("NEGATIVE_STOCK_CONFIRM_REQUIRED");
+    this.name = "ReversalStockConfirmation";
+  }
+}
+
+async function reversalNeedsConfirmation(
+  tx: Tx,
+  existing: { id: string; productId: string; quantity: number; warehouseId: string | null; returnNumber?: string | null },
+  available: number,
+): Promise<ReversalStockConfirmation> {
+  const [product, warehouse] = await Promise.all([
+    tx.product.findUnique({ where: { id: existing.productId }, select: { name: true } }),
+    existing.warehouseId
+      ? tx.warehouse.findUnique({ where: { id: existing.warehouseId }, select: { name: true } })
+      : Promise.resolve(null),
+  ]);
+  const productName = product?.name ?? null;
+  const warehouseName = warehouse?.name ?? null;
+  const resulting = Math.round((available - existing.quantity) * 100) / 100;
+  const text =
+    `إلغاء المرتجع ${existing.returnNumber ?? existing.id} محتاج يخرج ${existing.quantity} من ` +
+    `${productName ? `«${productName}»` : "الصنف"}${warehouseName ? ` من مستودع «${warehouseName}»` : ""}، ` +
+    `والمتاح دلوقتي ${available} — يعني الرصيد هيبقى ${resulting}. ` +
+    `لو أكدت، الإلغاء هيتم والرصيد هينزل سالب لحد ما تتسجل حركة دخول.`;
+  return new ReversalStockConfirmation(text, available, existing.quantity, warehouseName, productName);
+}
+
 async function claimStatusTransition(
   tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
   id: string,
@@ -216,6 +258,9 @@ async function PUT__raw(
     const { id } = await params;
     const body = await request.json();
     const { status, reason } = body;
+    // The reversal may drive the balance below zero, but only after the person
+    // has seen the number and said yes.
+    const allowNegativeStock = body.allowNegativeStock === true;
 
     const existing = await prisma.returnTransaction.findUnique({ where: { id } });
     if (!existing) {
@@ -291,11 +336,17 @@ async function PUT__raw(
               });
               const available = inv?.quantity ?? 0;
               if (!inv || available < existing.quantity) {
-                throw await negativeStockFailure(tx, existing, "إلغاء المرتجع", available);
+                // Not confirmed yet: ask, with the numbers. Confirmed: the
+                // reversal goes through and the balance lands negative, which
+                // the next receipt clears.
+                if (!allowNegativeStock) {
+                  throw await reversalNeedsConfirmation(tx, existing, available);
+                }
               }
-              await tx.warehouseInventory.update({
+              await tx.warehouseInventory.upsert({
                 where: { warehouseId_productId: { warehouseId: existing.warehouseId, productId: existing.productId } },
-                data: { quantity: available - existing.quantity },
+                update: { quantity: available - existing.quantity },
+                create: { warehouseId: existing.warehouseId, productId: existing.productId, quantity: -existing.quantity },
               });
             } else {
               await tx.warehouseInventory.upsert({
@@ -722,6 +773,21 @@ async function PUT__raw(
   } catch (error: unknown) {
     if (error instanceof Error && error.message === "RETURN_ALREADY_PROCESSED") {
       return NextResponse.json({ error: "تمت معالجة المرتجع بالفعل", code: "RETURN_ALREADY_PROCESSED" }, { status: 409 });
+    }
+    if (error instanceof ReversalStockConfirmation) {
+      return NextResponse.json(
+        {
+          error: error.text,
+          code: "NEGATIVE_STOCK_CONFIRM_REQUIRED",
+          needsConfirmation: true,
+          available: error.available,
+          quantity: error.quantity,
+          resultingBalance: Math.round((error.available - error.quantity) * 100) / 100,
+          productName: error.productName,
+          warehouseName: error.warehouseName,
+        },
+        { status: 409 },
+      );
     }
     if (isNegativeStockError(error)) {
       return NextResponse.json({ error: negativeStockErrorText(error), code: "INSUFFICIENT_STOCK" }, { status: 409 });
