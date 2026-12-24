@@ -128,7 +128,11 @@ describe("the return preview shows what the save writes", () => {
     expect(saved.total).toBe(500);
     expect(mocks.committed.size).toBe(1);
 
-    // The number on the window is the number in the record.
+    // The number on the window is the number in the record, and the store it
+    // names is the store the record landed in.
     expect(preview.total).toBe(saved.total);
+    expect(preview.items[0].warehouseId).toBe("w1");
+    expect(saved.items[0].warehouseId).toBe("w1");
+    expect(preview.items[0].warehouseId).toBe(saved.items[0].warehouseId);
   });
 });

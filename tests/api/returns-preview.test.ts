@@ -27,8 +27,16 @@ const tx = {
   customer: { findUnique: vi.fn(async () => ({ name: "مكتب النور", remainingDebt: 1000 })) },
   supplier: { findUnique: vi.fn(async () => ({ name: "مورد" })) },
   product: { findMany: vi.fn(async () => [{ id: "p1", name: "درام MP3055" }]) },
-  warehouse: { findFirst: vi.fn(async () => ({ id: "w1", name: "مخزن القطاعي" })) },
-  warehouseInventory: { findMany: vi.fn(async () => [{ productId: "p1", quantity: 4 }]) },
+  warehouse: {
+    findFirst: vi.fn(async () => ({ id: "w1", name: "مخزن القطاعي" })),
+    findMany: vi.fn(async () => [{ id: "w2", name: "مخزن مصطفى رضوان" }]),
+  },
+  warehouseInventory: {
+    findMany: vi.fn(async () => [
+      { productId: "p1", warehouseId: "w1", quantity: 4 },
+      { productId: "p1", warehouseId: "w2", quantity: 5 },
+    ]),
+  },
 };
 
 const post = (body: unknown) =>
@@ -117,6 +125,31 @@ describe("POST /api/returns/preview", () => {
     const debt = data.effects.find((line: { label: string }) => line.label.includes("رصيد العميل"));
     expect(debt).toMatchObject({ before: 1000, after: 700 });
     expect(data.warnings.join(" ")).toContain("بانتظار الاعتماد");
+  });
+
+  it("names the store the saved line really moves, and that store's own before value", async () => {
+    // The return comes back to the store the invoice line shipped from — here a
+    // branch holding 5 — not to the company's main store holding 4.
+    mocks.create.mockImplementation(async () =>
+      NextResponse.json(
+        {
+          id: "r1",
+          returnNumber: "RET-2026-0001",
+          items: [
+            { id: "r1", returnNumber: "RET-2026-0001", productId: "p1", quantity: 1, total: 500, warehouseId: "w2" },
+          ],
+        },
+        { status: 201 },
+      ),
+    );
+
+    const data = await post(body).then((res) => res.json());
+    const stock = data.effects.find((line: { label: string }) => line.label.includes("درام MP3055"));
+    expect(stock.label).toBe("مخزون درام MP3055 في مخزن مصطفى رضوان");
+    expect(stock.before).toBe(5);
+    expect(stock.after).toBe(6);
+    // The main store is not what the movement hits, so it is not the line.
+    expect(data.effects.some((line: { label: string }) => line.label.includes("مخزن القطاعي"))).toBe(false);
   });
 
   it("passes the save's refusal through instead of inventing a preview", async () => {

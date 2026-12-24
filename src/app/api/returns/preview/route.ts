@@ -48,17 +48,10 @@ async function POST__raw(request: Request) {
       where: { id: { in: productIds } },
       select: { id: true, name: true },
     });
-    const warehouse = await tx.warehouse.findFirst({
+    const mainWarehouse = await tx.warehouse.findFirst({
       where: { companyId, isMain: true },
       select: { id: true, name: true },
     });
-    const stockBefore = warehouse
-      ? await tx.warehouseInventory.findMany({
-          where: { warehouseId: warehouse.id, productId: { in: productIds } },
-          select: { productId: true, quantity: true },
-        })
-      : [];
-    const stockOf = (productId: string) => Number(stockBefore.find((row) => row.productId === productId)?.quantity ?? 0);
 
     // The save itself, in this transaction: it validates exactly as the route
     // does, and its rows are what the preview describes.
@@ -79,13 +72,45 @@ async function POST__raw(request: Request) {
       warehouseId?: string | null;
     }[];
 
+    // The store the movement really hits is the one on the saved line, not the
+    // company's main store: an invoice line can ship from a branch, and the
+    // return goes back to the store the line came from. Reading the main store
+    // named the wrong warehouse and showed the wrong "before" — an accountant
+    // expected the goods in the main stock while they landed in a branch.
+    const lineWarehouseIds = Array.from(
+      new Set(rows.map((row) => row.warehouseId).filter((id): id is string => typeof id === "string" && id.length > 0)),
+    );
+    const lineWarehouses = lineWarehouseIds.length
+      ? await tx.warehouse.findMany({
+          where: { id: { in: lineWarehouseIds } },
+          select: { id: true, name: true },
+        })
+      : [];
+    const stockWarehouseIds = Array.from(
+      new Set([...lineWarehouseIds, ...(mainWarehouse ? [mainWarehouse.id] : [])]),
+    );
+    const stockBefore = stockWarehouseIds.length
+      ? await tx.warehouseInventory.findMany({
+          where: { warehouseId: { in: stockWarehouseIds }, productId: { in: productIds } },
+          select: { productId: true, warehouseId: true, quantity: true },
+        })
+      : [];
+    const stockOf = (warehouseId: string | null | undefined, productId: string) =>
+      Number(
+        stockBefore.find((row) => row.productId === productId && (row.warehouseId ?? null) === (warehouseId ?? null))
+          ?.quantity ?? 0,
+      );
+
     const total = rows.reduce((sum, row) => sum + Number(row.total ?? 0), 0);
     const effects = rows.map((row) => {
       const product = productsBefore.find((item) => item.id === row.productId);
+      const lineWarehouse = lineWarehouses.find((item) => item.id === row.warehouseId) ?? null;
+      const store = lineWarehouse ?? mainWarehouse;
+      const before = stockOf(store?.id ?? null, row.productId);
       return {
-        label: `مخزون ${product?.name ?? ""} في ${warehouse?.name ?? "المستودع الرئيسي"}`,
-        before: stockOf(row.productId),
-        after: stockOf(row.productId) + Number(row.quantity ?? 0),
+        label: `مخزون ${product?.name ?? ""} في ${store?.name ?? "المستودع الرئيسي"}`,
+        before,
+        after: before + Number(row.quantity ?? 0),
         note: "بيتحرك عند اعتماد المرتجع",
       };
     });
