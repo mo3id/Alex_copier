@@ -70,7 +70,10 @@ export default function PrintMenu({ type, id }: { type: InvoicePrintType; id: st
               target="_blank"
               rel="noopener noreferrer"
               className="flex w-full items-center gap-2 px-3 py-2 text-start text-xs font-medium hover:bg-green-50"
-              onClick={() => setPos(null)}
+              // Closing the menu in the click handler unmounts the anchor before
+              // the browser follows it, and the new tab lands on about:blank.
+              // One tick later, and the navigation has already started.
+              onClick={() => setTimeout(() => setPos(null), 0)}
             >
               {format === "invoice" ? <Printer size={14} /> : format === "receipt80" ? <Receipt size={14} /> : <FileText size={14} />}
               {locale === "en" ? labelEn : labelAr}

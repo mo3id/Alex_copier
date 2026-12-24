@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import type { RequestStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
+import { canViewCompanyReport, type CompanyScopedActor } from "@/lib/company-scope";
 
 /**
  * Shared handler for the per-report GET routes.
@@ -16,7 +17,15 @@ import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
  * (cash position, customer satisfaction) return their `{ summary }` object as
  * is. The shared UI reads `rows` for tables and `summary` for headline cards.
  */
-export async function reportResponse<T>(load: () => Promise<T>): Promise<NextResponse> {
+export async function reportResponse<T>(
+  load: () => Promise<T>,
+  // The company the report was asked for, straight from the query string. It is
+  // checked here, once, so every report route is covered: the page permission
+  // says "may read reports", never "may read another company's reports", and
+  // changing the id in the URL used to be enough to read a different company's
+  // contracts, treasury and guarantees.
+  options: { companyId?: string | null } = {},
+): Promise<NextResponse> {
   try {
     const user = await requirePageAccess("reports");
     if (!user) {
@@ -24,6 +33,14 @@ export async function reportResponse<T>(load: () => Promise<T>): Promise<NextRes
       return NextResponse.json(
         { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
         { status: authed ? 403 : 401 },
+      );
+    }
+
+    const requestedCompany = options.companyId ?? null;
+    if (requestedCompany && !canViewCompanyReport(user as CompanyScopedActor, requestedCompany)) {
+      return NextResponse.json(
+        { error: "هذا التقرير يخص شركة أخرى", code: "CROSS_COMPANY" },
+        { status: 403 },
       );
     }
 

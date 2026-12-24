@@ -48,18 +48,30 @@ export function isGroupLevelRole(role: string | null | undefined): boolean {
 }
 
 export function isGroupLevelActor(actor: CompanyScopedActor): boolean {
-  if (!actor.companyId) return true;
-  return GROUP_LEVEL_ROLES.includes(actor.role ?? "");
+  // A role that is present decides, not the absence of a company: a restricted
+  // role created without a company used to answer "group level" here and was
+  // given every company — the emptiest setting was the widest access. An actor
+  // carrying no role at all is the internal/system case and keeps the old
+  // reading.
+  const role = actor.role;
+  if (role === undefined || role === null || role === "") return !actor.companyId;
+  return isGroupLevelRole(role);
 }
+
+/** The scope value that matches no company at all. */
+export const NO_COMPANY_SCOPE = "__no_company__";
 
 /** True when the actor may read from or write to this company. */
 export function canActOnCompany(
   actor: CompanyScopedActor,
   companyId: string | null | undefined
 ): boolean {
+  // A record that names no company is not another company's record: it stays
+  // reachable, or unowned rows become impossible to work on. What changed is the
+  // company-specific case below: the role decides, not the empty company field.
   if (!companyId) return true;
   if (isGroupLevelActor(actor)) return true;
-  return actor.companyId === companyId;
+  return Boolean(actor.companyId) && actor.companyId === companyId;
 }
 
 /**
@@ -110,7 +122,10 @@ export function reportCompanyIds(actor: CompanyScopedActor): string[] | null {
   );
   if (granted.length > 0) return Array.from(new Set(granted));
 
-  if (!actor.companyId) return null;
+  // No grants and no home company: an account that has a role gets nothing —
+  // the role check above already answered for the group-level ones. An actor
+  // carrying no role at all is the internal case and keeps the old reading.
+  if (!actor.companyId) return actor.role ? [] : null;
   return [actor.companyId];
 }
 

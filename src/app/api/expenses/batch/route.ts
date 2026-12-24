@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
+import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import { traceError } from "@/lib/prisma-errors";
 import { TreasuryError } from "@/lib/treasury";
 import { createExpensesInTx } from "@/lib/expenses/create-expenses";
@@ -77,6 +78,12 @@ async function POST__raw(request: Request) {
 
     const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
     if (!company) return badRequest("الشركة غير موجودة", "COMPANY_NOT_FOUND");
+    // The company exists, but that is not the same as "this user may spend from
+    // it": the id comes from the body, so it is checked against the actor's own
+    // company before any money moves.
+    if (!canActOnCompany(actor as CompanyScopedActor, companyId)) {
+      return NextResponse.json({ error: "هذا المصروف يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
+    }
 
     // One id per save attempt: the first row carries it, so a repeated submit finds the
     // expenses it already made instead of paying the same money out again.

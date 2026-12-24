@@ -26,7 +26,9 @@ describe("company scope", () => {
     expect(isGroupLevelActor(groupUser)).toBe(true);
     expect(isGroupLevelActor(accountantUser)).toBe(true);
     expect(isGroupLevelActor(companyUser)).toBe(false);
-    expect(isGroupLevelActor(companyLessUser)).toBe(true);
+    // A restricted role with no company is NOT group-level any more: the emptiest
+    // setting used to be the widest access. See company-scope-least-access.test.ts.
+    expect(isGroupLevelActor(companyLessUser)).toBe(false);
   });
 
   it("keeps a company-scoped user inside their company", () => {
@@ -37,7 +39,7 @@ describe("company scope", () => {
   it("lets a group-level user work on every company", () => {
     expect(canActOnCompany(groupUser, "c1")).toBe(true);
     expect(canActOnCompany(groupUser, "c2")).toBe(true);
-    expect(canActOnCompany(companyLessUser, "c2")).toBe(true);
+    expect(canActOnCompany(companyLessUser, "c2")).toBe(false);
   });
 
   it("limits a list to the user's own company", () => {

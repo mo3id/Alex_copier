@@ -49,7 +49,12 @@ async function GET__raw(request: Request) {
   return NextResponse.json({
     accounts: accounts.map((account) => ({
       ...account,
-      openingBalance: account.balance,
+      // `Account.balance` is a dead column: nothing writes it except the company
+      // reset and nothing reads it. It is reported as a deprecated field with a
+      // null value so a screen cannot build on a number that is always zero —
+      // remove it from the response once no caller asks for it.
+      /** @deprecated always null — read `balance`, which the journal lines give. */
+      openingBalance: null,
       balance: byAccount.get(account.id) ?? 0,
     })),
     standard: STANDARD_ACCOUNTS,

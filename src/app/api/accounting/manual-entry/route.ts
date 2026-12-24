@@ -3,6 +3,7 @@ import { formatNumberAr } from "@/lib/format-number";
 import { NextResponse } from "next/server";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireRole } from "@/lib/auth-helpers";
+import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import { postJournalEntry } from "@/lib/accounting/journal";
 
 /**
@@ -51,6 +52,11 @@ async function POST__raw(request: Request) {
 
     if (!companyId) {
       return NextResponse.json({ error: "الشركة مطلوبة", code: "COMPANY_REQUIRED" }, { status: 400 });
+    }
+    // A journal entry is a write into a company's books; the id comes from the
+    // body, so it is checked against the actor before anything is posted.
+    if (!canActOnCompany(actor as CompanyScopedActor, companyId)) {
+      return NextResponse.json({ error: "هذا القيد يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
     if (reason.length < 5) {
       return NextResponse.json(
