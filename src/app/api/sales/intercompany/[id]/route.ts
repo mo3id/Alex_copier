@@ -280,7 +280,7 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
       await tx.customerPayment.deleteMany({ where: icPaymentWhere });
 
       // حذف القيود المحاسبية للشركتين
-      await reverseInterCompanyTreasury(tx, invoice.invoiceNumber, actor.id);
+      await reverseInterCompanyTreasury(tx, invoice.invoiceNumber, actor.id, { skipOwnEntry: true });
       await closeOutJournalEntries(tx, {
         referenceTypes: ["InterCompanyInvoice"],
         referenceId: invoice.id,
@@ -723,7 +723,7 @@ async function DELETE__raw(_request: Request, { params }: { params: Promise<{ id
       }
       await tx.customerPayment.deleteMany({ where: icPaymentWhere });
 
-      await reverseInterCompanyTreasury(tx, invoice.invoiceNumber, actor.id);
+      await reverseInterCompanyTreasury(tx, invoice.invoiceNumber, actor.id, { skipOwnEntry: true });
       await closeOutJournalEntries(tx, {
         referenceTypes: ["InterCompanyInvoice"],
         referenceId: invoice.id,

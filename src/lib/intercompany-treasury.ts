@@ -144,7 +144,16 @@ export async function postInterCompanyCustomerCash(
 }
 
 /** Reverse every live voucher of this internal sale (both companies). */
-export async function reverseInterCompanyTreasury(tx: PrismaTx, invoiceNumber: string, actorId: string) {
+export async function reverseInterCompanyTreasury(
+  tx: PrismaTx,
+  invoiceNumber: string,
+  actorId: string,
+  // The invoice's own delete/edit closes out the invoice entry (cash leg
+  // included) in the same transaction, so the voucher reversal must not post a
+  // mirror entry of its own. Without this a cash collection on an internal sale
+  // refused to reverse at all, which made deleting that sale impossible.
+  options: { skipOwnEntry?: boolean } = {},
+) {
   const prefix = icTreasuryMatch(invoiceNumber);
   const txs = await tx.treasuryTransaction.findMany({
     where: {
@@ -163,6 +172,6 @@ export async function reverseInterCompanyTreasury(tx: PrismaTx, invoiceNumber: s
   const done = new Set(reversed.map((r) => r.reversedTransactionId));
   for (const t of txs) {
     if (done.has(t.id)) continue;
-    await reverseTreasuryTransaction(tx, t.id, actorId, `عكس بيع داخلي ${invoiceNumber}`);
+    await reverseTreasuryTransaction(tx, t.id, actorId, `عكس بيع داخلي ${invoiceNumber}`, options);
   }
 }
