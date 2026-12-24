@@ -443,7 +443,13 @@ export default function SearchableSelect({
           disabled ? "cursor-not-allowed opacity-50" : ""
         } ${selected ? "text-slate-900" : "text-gray-400"}`}
       >
-        <span className="flex-1 truncate text-start">
+        {/* A long product name is the line's identity: it wraps to a second line
+            and carries the whole name in a tooltip, instead of being cut to
+            «حبر كيوسيرا 200جرام اح…» where the rest can never be read. */}
+        <span
+          className="line-clamp-2 flex-1 text-start leading-5"
+          title={selected ? selected.label : undefined}
+        >
           {selected ? selected.label : placeholder}
         </span>
         <span className="flex shrink-0 items-center gap-1">

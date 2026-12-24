@@ -190,9 +190,9 @@ export default function DateField({
       disabled={disabled}
       aria-label={t("common.openCalendar")}
       title={t("common.openCalendar")}
-      className="absolute end-1 inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+      className="absolute end-1 inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
     >
-      <Calendar size={15} />
+      <Calendar size={15} strokeWidth={2.2} />
     </button>
     </span>
   );

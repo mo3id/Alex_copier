@@ -66,6 +66,21 @@ describe("a label above a field belongs to that field", () => {
     expect(wrapper).toContain("id={fieldId}");
   });
 
+  it("a long product name stays readable in the picker", () => {
+    // The line's product was cut to «حبر كيوسيرا 200جرام اح…» with no way to
+    // read the rest, so an accountant could not tell which item was on the line.
+    const picker = readFileSync("src/components/SearchableSelect.tsx", "utf8");
+    expect(picker).toContain("line-clamp-2");
+    expect(picker).toContain("title={selected ? selected.label : undefined}");
+    expect(picker).not.toContain("flex-1 truncate text-start");
+  });
+
+  it("the calendar button reads as a control", () => {
+    const field = readFileSync("src/components/DateField.tsx", "utf8");
+    expect(field).toContain("border-slate-200 bg-white text-slate-600");
+    expect(field).toContain("hover:bg-slate-100 hover:text-slate-900");
+  });
+
   it("the employee form's name field is labelled by its own name", () => {
     const page = readFileSync("src/app/(dashboard)/hr/employees/page.tsx", "utf8");
     expect(page).toMatch(/htmlFor="labelFullName"[\s\S]{0,400}?<input id="labelFullName"/);
