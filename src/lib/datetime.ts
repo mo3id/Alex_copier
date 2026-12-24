@@ -90,6 +90,22 @@ export function egyptDayStart(dateOnly: string): Date {
 }
 
 /**
+ * The last instant of a date-only value, read as Cairo wall clock.
+ *
+ * The other half of `egyptDayStart`: a filter that ends on a day has to end at
+ * 23:59:59.999 in Cairo, not at the UTC end of that day, or the first two hours
+ * of the following Cairo morning fall inside the window.
+ */
+export function egyptDayEnd(dateOnly: string): Date {
+  const day = dateOnly.trim().slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) return parseEgyptDateTimeLocal(`${day}T23:59`);
+  const next = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1));
+  const nextDay = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-${String(next.getUTCDate()).padStart(2, "0")}`;
+  return new Date(egyptDayStart(nextDay).getTime() - 1);
+}
+
+/**
  * Is this calendar day after today's business day in Cairo?
  *
  * Compared as days, not as instants: comparing an instant against "now" made a

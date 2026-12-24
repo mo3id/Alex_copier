@@ -3,6 +3,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { canViewCompanyReport } from "@/lib/company-scope";
+import { egyptDayStart, egyptDayEnd } from "@/lib/datetime";
 
 /**
  * A treasury's statement: what came in, what went out, what the balance was
@@ -45,8 +46,10 @@ async function GET__raw(request: Request) {
 
   const fromRaw = searchParams.get("from");
   const toRaw = searchParams.get("to");
-  const from = fromRaw ? new Date(`${fromRaw}T00:00:00`) : null;
-  const to = toRaw ? new Date(`${toRaw}T23:59:59.999`) : null;
+  // Cairo day boundaries: the statement is read in office days, and a movement
+  // at 00:57 Cairo on the 25th is stored at 22:57Z on the 24th.
+  const from = fromRaw ? egyptDayStart(fromRaw) : null;
+  const to = toRaw ? egyptDayEnd(toRaw) : null;
   if ((fromRaw && Number.isNaN(from?.getTime())) || (toRaw && Number.isNaN(to?.getTime()))) {
     return NextResponse.json({ error: "تاريخ غير صالح", code: "INVALID_DATE" }, { status: 400 });
   }

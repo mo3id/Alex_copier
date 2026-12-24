@@ -7,6 +7,8 @@
  * So a date from a form is turned into a Date here, or refused by name before
  * anything reaches the database. An empty value is «no date», not an error.
  */
+import { egyptDayStart, egyptDayEnd } from "@/lib/datetime";
+
 export type ParsedDate = { ok: true; value: Date | null } | { ok: false };
 
 export function parseDateInput(value: unknown): ParsedDate {
@@ -35,16 +37,27 @@ export function parseDateInput(value: unknown): ParsedDate {
  * crashing — while a readable one keeps the app's UTC day boundaries.
  */
 export function parseDayStart(value: string | null | undefined): Date | null {
+  // A day filter is a Cairo calendar day, not a UTC one: a movement at 00:57 in
+  // Cairo on the 25th is stored at 22:57Z on the 24th, and a UTC day start put
+  // it outside "from the 25th".
+  const day = dayOnly(value);
+  if (day) return egyptDayStart(day);
   const parsed = parseDateInput(value);
   return parsed.ok ? parsed.value : null;
 }
 
+function dayOnly(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
+}
+
 export function parseDayEnd(value: string | null | undefined): Date | null {
+  // The end of a day filter is 23:59:59.999 in Cairo, so the window stops where
+  // the office day stops instead of running two hours into the next one.
+  const day = dayOnly(value);
+  if (day) return egyptDayEnd(day);
   const parsed = parseDateInput(value);
   if (!parsed.ok || !parsed.value) return null;
-  const dayOnly = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
-  if (!dayOnly) return parsed.value;
-  const end = new Date(parsed.value);
-  end.setUTCHours(23, 59, 59, 999);
-  return end;
+  return parsed.value;
 }

@@ -37,9 +37,12 @@ describe("a day filter that cannot be read does not kill the list", () => {
     expect(parseDayEnd("not-a-date")).toBeNull();
   });
 
-  it("keeps the UTC day boundaries the reports use", () => {
-    expect(parseDayStart("2026-12-21")?.toISOString()).toBe("2026-12-21T00:00:00.000Z");
-    expect(parseDayEnd("2026-12-21")?.toISOString()).toBe("2026-12-21T23:59:59.999Z");
+  it("bounds the day in Cairo, not in UTC", () => {
+    // These used to be UTC day ends, which put the office's first two morning
+    // hours on the previous day: a receipt at 00:57 Cairo on the 25th is stored
+    // at 22:57Z on the 24th and fell outside "from the 25th".
+    expect(parseDayStart("2026-12-21")?.toISOString()).toBe("2026-12-20T22:00:00.000Z");
+    expect(parseDayEnd("2026-12-21")?.toISOString()).toBe("2026-12-21T21:59:59.999Z");
   });
 
   it("does not stretch a full timestamp to the end of its day", () => {

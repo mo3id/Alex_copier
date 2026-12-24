@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { egyptDayStart, egyptDayEnd } from "./datetime";
 
 /**
  * The single query feed behind every purchases screen: external purchase orders
@@ -20,8 +21,9 @@ export type PurchasesFeedFilters = {
 /** The orders filter, shared by the page window and by the totals above it. */
 function ordersWhere(scopeCompanyId: string | null | undefined, filters: PurchasesFeedFilters) {
   const q = (filters.q ?? "").trim();
-  const from = filters.from ? new Date(`${filters.from}T00:00:00.000Z`) : null;
-  const to = filters.to ? new Date(`${filters.to}T23:59:59.999Z`) : null;
+  // The order date filter is read in Cairo days, like every other date filter.
+  const from = filters.from ? egyptDayStart(filters.from) : null;
+  const to = filters.to ? egyptDayEnd(filters.to) : null;
   return {
     ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
     // A supplier's record links here with ?supplier=<id>.

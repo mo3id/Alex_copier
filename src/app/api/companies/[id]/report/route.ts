@@ -5,6 +5,7 @@ import { requireAuth, requireAnyPage } from "@/lib/auth-helpers";
 import { canViewCompanyReport } from "@/lib/company-scope";
 import { purchaseCostOfGoodsSold } from "@/lib/purchase-pricing";
 import { computeGrossProfit } from "@/lib/report-profit";
+import { egyptDayStart, egyptDayEnd } from "@/lib/datetime";
 
 interface MonthlyData {
   month: string;
@@ -85,15 +86,13 @@ async function GET__raw(
         { status: 400 },
       );
     }
-    // Period boundaries are read as UTC on purpose, and the same on every host.
-    // Parsing them as the server's local time made the report shift by the
-    // host's offset: on a UTC+2 machine the payroll section of a December report
-    // vanished, because a period ending 2026-12-31T23:59:59.999Z fell outside a
-    // window that stopped two hours earlier. Order and invoice dates are stored
-    // at UTC midnight, so UTC is the one timezone they all agree on.
-    const from = fromParam ? new Date(`${fromParam}T00:00:00.000Z`) : null;
-    // The end date is inclusive of the whole UTC day.
-    const to = toParam ? new Date(`${toParam}T23:59:59.999Z`) : null;
+    // Period boundaries are Cairo days, read from the timezone itself so the
+    // window is the same on every host. A UTC window put the office's first two
+    // morning hours on the previous day: a receipt at 00:57 Cairo on the 25th is
+    // stored at 22:57Z on the 24th and fell outside "from the 25th".
+    const from = fromParam ? egyptDayStart(fromParam) : null;
+    // The end date is inclusive of the whole Cairo day.
+    const to = toParam ? egyptDayEnd(toParam) : null;
 
     const dateFilter: DateFilter = from || to
       ? {

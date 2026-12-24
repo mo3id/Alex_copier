@@ -7,6 +7,8 @@
  * resolves the period, which keeps the totals and the printed sheet on the same
  * dates as the rows.
  */
+import { egyptDayStart, egyptDayEnd, formatEgyptDateISO, startOfEgyptDay, startOfEgyptMonth } from "@/lib/datetime";
+
 export type PeriodPreset =
   | "today"
   | "yesterday"
@@ -25,15 +27,14 @@ export interface PeriodRange {
   to: Date | null;
 }
 
-/** Cairo is the office's clock: a month starts and ends there, not in UTC. */
-const OFFICE_OFFSET_MINUTES = 2 * 60;
+/**
+ * Cairo is the office's clock: a day starts and ends there, not in UTC. The
+ * boundary is read from the timezone itself (Egypt is +2 in winter and +3 in
+ * summer), so a summer report and a winter report agree with the screens.
+ */
 
 function startOfOfficeDay(date: Date): Date {
-  const shifted = new Date(date.getTime() + OFFICE_OFFSET_MINUTES * 60_000);
-  return new Date(
-    Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()) -
-      OFFICE_OFFSET_MINUTES * 60_000,
-  );
+  return startOfEgyptDay(date);
 }
 
 function addDays(date: Date, days: number): Date {
@@ -41,10 +42,7 @@ function addDays(date: Date, days: number): Date {
 }
 
 function startOfMonth(date: Date): Date {
-  const shifted = new Date(date.getTime() + OFFICE_OFFSET_MINUTES * 60_000);
-  return new Date(
-    Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), 1) - OFFICE_OFFSET_MINUTES * 60_000,
-  );
+  return startOfEgyptMonth(date);
 }
 
 function parseDate(value: string | null): Date | null {
@@ -55,9 +53,13 @@ function parseDate(value: string | null): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** The end of a typed day, so "to 2026-12-21" includes that whole day. */
+/**
+ * The end of a typed day, so "to 2026-12-21" includes that whole Cairo day.
+ * It used to add 24 hours to UTC midnight, which ran the window to 01:59 the
+ * next Cairo morning and pulled the following day's first movements in.
+ */
 function endOfTypedDay(date: Date): Date {
-  return new Date(date.getTime() + 24 * 60 * 60_000 - 1);
+  return egyptDayEnd(formatEgyptDateISO(date));
 }
 
 export function resolvePeriod(searchParams: URLSearchParams, now = new Date()): PeriodRange {
@@ -88,8 +90,7 @@ export function resolvePeriod(searchParams: URLSearchParams, now = new Date()): 
       return { preset: "lastMonth", from: startOfMonth(addDays(thisMonth, -1)), to: new Date(thisMonth.getTime() - 1) };
     }
     case "thisYear": {
-      const shifted = new Date(now.getTime() + OFFICE_OFFSET_MINUTES * 60_000);
-      const start = new Date(Date.UTC(shifted.getUTCFullYear(), 0, 1) - OFFICE_OFFSET_MINUTES * 60_000);
+      const start = egyptDayStart(`${formatEgyptDateISO(now).slice(0, 4)}-01-01`);
       return { preset: "thisYear", from: start, to: null };
     }
     case "custom":
@@ -111,10 +112,8 @@ export function periodWhere(range: PeriodRange): { gte?: Date; lte?: Date } | un
 /** How the period reads on screen and on paper. */
 export function periodLabel(range: PeriodRange, locale: "ar" | "en" = "ar"): string {
   const format = (date: Date) => {
-    const shifted = new Date(date.getTime() + OFFICE_OFFSET_MINUTES * 60_000);
-    const day = String(shifted.getUTCDate()).padStart(2, "0");
-    const month = String(shifted.getUTCMonth() + 1).padStart(2, "0");
-    return `${day}/${month}/${shifted.getUTCFullYear()}`;
+    const [year, month, day] = formatEgyptDateISO(date).split("-");
+    return `${day}/${month}/${year}`;
   };
   if (!range.from && !range.to) return locale === "ar" ? "كل الفترات" : "All periods";
   if (range.from && !range.to) return locale === "ar" ? `من ${format(range.from)}` : `From ${format(range.from)}`;
