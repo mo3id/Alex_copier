@@ -2,6 +2,7 @@ import { recordAudit } from "@/lib/audit";
 import { nextDocumentNumber } from "@/lib/document-number";
 import { postTreasuryTransaction, ensureDefaultTreasury, type PrismaTx } from "@/lib/treasury";
 import { postJournalEntry, AccountingError, resolveAccountId } from "@/lib/accounting/journal";
+import { round2, type SettlementDifferenceResolution } from "@/lib/settlements/amount-check";
 
 /**
  * Creating a settlement, in one place.
@@ -24,6 +25,14 @@ export type CreateSettlementInput = {
   verifiedBy: string;
   treasuryId?: string | null;
   settlementDate?: string | Date | null;
+  /**
+   * What happens to the difference between the amount entered and the figure the
+   * system computed: it stays on the account as credit, or it goes back as cash.
+   * Only the over-collected case has a cash refund to post.
+   */
+  differenceResolution?: SettlementDifferenceResolution | null;
+  /** `actual - expected`, as the check computed it. Zero when they matched. */
+  difference?: number;
   /** The overdraft confirmation, when the box cannot cover the collection. */
   overdraft?: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string; allowNegativeOverride?: boolean };
 };
@@ -119,6 +128,47 @@ export async function createSettlementInTx(tx: PrismaTx, input: CreateSettlement
       update: { balance: { increment: effect } },
       create: { customerId: created.customerId, companyId, balance: effect },
     });
+  }
+
+  // Over-collected and the person chose cash: give the excess back out of the
+  // same treasury, so the party's account ends where the system said it should.
+  const difference = round2(input.difference ?? 0);
+  if (input.differenceResolution === "CASH_REFUND" && difference > 0) {
+    await postTreasuryTransaction(tx, {
+      accounting: "skip",
+      companyId,
+      treasuryId,
+      direction: "OUT",
+      voucherType: "PAYMENT",
+      amount: difference,
+      transactionDate: settlementDate,
+      description: `رد فرق تسوية ${settlementNumber} — ${input.reason}`,
+      partyType: "SETTLEMENT",
+      createdBy: input.verifiedBy,
+      skipSideEffects: true,
+    });
+    await postJournalEntry(tx, {
+      companyId,
+      date: settlementDate,
+      description: `رد فرق تسوية نقدية ${settlementNumber} — ${input.reason}`,
+      referenceType: "SETTLEMENT",
+      referenceId: created.id,
+      lines: [
+        { accountId: counterAccountId, debit: difference },
+        { accountId: cashAccount.id, credit: difference },
+      ],
+    });
+    if (created.customerId) {
+      await tx.customer.update({
+        where: { id: created.customerId },
+        data: { remainingDebt: { increment: difference } },
+      });
+      await tx.customerLedger.upsert({
+        where: { customerId_companyId: { customerId: created.customerId, companyId } },
+        update: { balance: { increment: difference } },
+        create: { customerId: created.customerId, companyId, balance: difference },
+      });
+    }
   }
 
   const after = await tx.settlement.update({

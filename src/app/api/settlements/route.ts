@@ -10,6 +10,12 @@ import { sanitizePaymentMethod } from "@/lib/payment-method";
 import { traceError } from "@/lib/prisma-errors";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { createSettlementInTx } from "@/lib/settlements/create-settlement";
+import { resolveSettlementExpected } from "@/lib/settlements/expected";
+import {
+  parseDifferenceResolution,
+  settlementAmountCheck,
+  settlementMismatchBody,
+} from "@/lib/settlements/amount-check";
 import { AccountingError } from "@/lib/accounting/journal";
 
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
@@ -142,6 +148,25 @@ async function POST__raw(request: Request) {
       }
     }
 
+    // The amount is checked against the figure the system computes for the party
+    // before anything moves. When they differ the person chooses what happens to
+    // the difference; a save with no party has no figure and is recorded as such.
+    const { party, expected } = await resolveSettlementExpected({
+      direction,
+      customerId: body.customerId || null,
+      engineerId: body.engineerId || null,
+    });
+    const amountCheck = settlementAmountCheck({ expected, actual: amount });
+    const differenceResolution = parseDifferenceResolution(body.differenceResolution);
+    if (amountCheck.needsResolution && !differenceResolution) {
+      return NextResponse.json(settlementMismatchBody(amountCheck), { status: 409 });
+    }
+    if (party === null) {
+      // No party, no reconciliation figure: leave a line in the audit log so a
+      // reviewer can find every settlement saved without one.
+      claimAudit("Settlement (بدون طرف)");
+    }
+
     // One action: the settlement moves the treasury and posts its own entry as
     // it is created. There is no verification stage to wait for and no second
     // user in the path. The difference between what was collected and what was
@@ -163,6 +188,8 @@ async function POST__raw(request: Request) {
           verifiedBy: actor.id,
           treasuryId: typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null,
           settlementDate: body.settlementDate ? String(body.settlementDate) : null,
+          differenceResolution,
+          difference: amountCheck.difference,
           overdraft: readOverdraftConfirmation(body),
         }),
       { timeout: 30_000, maxWait: 15_000 },
