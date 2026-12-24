@@ -170,6 +170,9 @@ async function PUT__raw(
     } = body;
 
     const updateData: Record<string, unknown> = {};
+    // Bringing an archived customer back is the same edit with isActive: true —
+    // without it a customer that was archived had no way back from the screen.
+    if ("isActive" in body) updateData.isActive = body.isActive === true;
     if (name !== undefined) updateData.name = name.trim();
     if (phone !== undefined) updateData.phone = phoneCheck.value || null;
     if (email !== undefined) updateData.email = email;

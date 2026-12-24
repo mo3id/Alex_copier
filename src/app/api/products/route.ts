@@ -68,14 +68,23 @@ async function GET__raw(request: Request) {
       return authFailure(authed);
     }
     const urlParams = new URL(request.url).searchParams;
-    const includeInactive = urlParams.get("all") === "true";
+    // `all=true` keeps its old meaning (everything). `archived` is the list's
+    // switch: 0 = living rows, 1 = archived only, all = both.
+    const archivedParam = (urlParams.get("archived") ?? "").trim();
+    const includeInactive = urlParams.get("all") === "true" || archivedParam !== "";
     const tradeInOnly = urlParams.get("tradeIn") === "true";
     const requestedCompanyId = urlParams.get("companyId");
     const scopedCompanyId = companyScopeFilter(user as CompanyScopedActor, requestedCompanyId);
     const products = await prisma.product.findMany({
       where: {
         ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
-        ...(includeInactive ? {} : { isActive: true }),
+        ...(archivedParam === "1"
+          ? { isActive: false }
+          : archivedParam === "all"
+            ? {}
+            : includeInactive
+              ? {}
+              : { isActive: true }),
         ...(tradeInOnly ? { isTradeIn: true } : {}),
       },
       include: { company: true },

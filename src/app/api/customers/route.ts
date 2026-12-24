@@ -161,6 +161,12 @@ async function GET__raw(request?: Request) {
       const baseWhere = scopeClauses.length > 0 ? { AND: scopeClauses } : {};
 
       const clauses = [...scopeClauses];
+      // The archived switch: 0 = the living rows (the screen's default), 1 = the
+      // archived ones, all = both. A row that was archived used to leave every
+      // list with no way back to it.
+      const archivedParam = (params.get("archived") ?? "").trim();
+      if (archivedParam === "1") clauses.push({ isActive: false });
+      else if (archivedParam === "0") clauses.push({ isActive: true });
       if (q) {
         clauses.push({
           OR: [
@@ -376,8 +382,15 @@ async function GET__raw(request?: Request) {
       });
     }
 
+    const archivedOnly = (params.get("archived") ?? "").trim();
+    const plainWhere =
+      archivedOnly === "1"
+        ? { ...(where ?? {}), isActive: false }
+        : archivedOnly === "0"
+          ? { ...(where ?? {}), isActive: true }
+          : where;
     const customers = await prisma.customer.findMany({
-      where,
+      where: plainWhere,
       include: {
         locations: true,
         // A caller that needs the balance rows asks for `ledgers`. Everyone else

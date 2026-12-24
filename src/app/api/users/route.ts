@@ -38,6 +38,10 @@ async function GET__raw(request?: Request) {
           }
         : {}),
     };
+    // 0 = living users, 1 = archived, all = both.
+    const archivedParam = (params.get("archived") ?? "").trim();
+    if (archivedParam === "1") (where as Record<string, unknown>).isActive = false;
+    else if (archivedParam === "0") (where as Record<string, unknown>).isActive = true;
     const users = await prisma.user.findMany({
       // No filter and no company scope means "every user", which the query
       // expresses as an absent where clause, not an empty one.

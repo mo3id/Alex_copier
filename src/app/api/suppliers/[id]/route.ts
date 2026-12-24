@@ -184,7 +184,11 @@ async function PUT__raw(
       address?: string | null;
       taxNumber?: string | null;
       companyId?: string;
+      isActive?: boolean;
     } = {};
+    // A supplier archived because he still carried invoices comes back with the
+    // same edit: isActive true. He used to leave the list for good.
+    if (body.isActive !== undefined) data.isActive = body.isActive === true;
     if (body.name !== undefined) {
       const name = typeof body.name === "string" ? body.name.trim() : "";
       if (!name) {

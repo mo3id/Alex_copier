@@ -12,7 +12,7 @@ import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
-import { Camera, Pencil, Plus, Save, Trash2, Upload, Wallet } from "lucide-react";
+import { Camera, Pencil, Plus, RotateCcw, Save, Trash2, Upload, Wallet } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
 import { buildExportPayload } from "@/lib/entity-columns";
@@ -174,6 +174,9 @@ export default function CustomersPage() {
   const [tabCounts, setTabCounts] = useState<Record<string, number>>({});
   const [tabsAll, setTabsAll] = useState(0);
   const [typeFilter, setTypeFilter] = useState("");
+  // «الكل» keeps the archived rows in reach: a customer that was archived left
+  // every list with no way back to it.
+  const [archivedFilter, setArchivedFilter] = useState<"0" | "1" | "all">("0");
   /** "" = all customers, NO_COMPANY_TAB = no company, otherwise a company id. */
   const [companyTab, setCompanyTab] = useState("");
   const [showImport, setShowImport] = useState(false);
@@ -206,6 +209,7 @@ export default function CustomersPage() {
     if (search) params.set("q", search);
     if (typeFilter) params.set("type", typeFilter);
     if (companyTab) params.set("company", companyTab);
+    params.set("archived", archivedFilter);
     return `/api/customers?${params.toString()}`;
   };
 
@@ -275,7 +279,7 @@ export default function CustomersPage() {
       return;
     }
     void refresh();
-  }, [search, typeFilter, companyTab, page, refresh]);
+  }, [search, typeFilter, companyTab, archivedFilter, page, refresh]);
 
   const activeCompanies = useMemo(() => companies.filter((c) => c.isActive !== false), [companies]);
 
@@ -294,13 +298,41 @@ export default function CustomersPage() {
   );
 
   const filtered = customers;
-  const hasActiveFilters = typeFilter !== "" || search !== "" || companyTab !== "";
+  const hasActiveFilters = typeFilter !== "" || search !== "" || companyTab !== "" || archivedFilter !== "0";
 
   const resetFilters = () => {
     setSearchInput(null);
     setTypeFilter("");
     setCompanyTab("");
+    setArchivedFilter("0");
     setPage(1);
+  };
+
+  // Bringing an archived customer back is one edit; the row stays where it is
+  // until the list reloads, which is the moment the reader sees it again.
+  const restoreCustomer = async (customer: Customer) => {
+    const confirmed = await confirmAction({
+      title: `${t("ui.restore")}: ${customer.name}`,
+      message: t("ui.restoreP1ItComesBackTo", { p1: customer.name }),
+    });
+    if (!confirmed) return;
+    try {
+      const res = await fetch(`/api/customers/${customer.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: true }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toastError(apiErrorMessage(data, t));
+        return;
+      }
+      toastSuccess(t("ui.p1WasRestored", { p1: customer.name }));
+      await fetchCustomers();
+      notifyDataChanged(["customers"]);
+    } catch {
+      toastError(t("common.error"));
+    }
   };
 
   const companyName = (id: string | null | undefined): string => {
@@ -1320,6 +1352,17 @@ export default function CustomersPage() {
             allLabel={`${t("customers.typeFilter")} — ${t("common.all")}`}
             className="md:w-44"
           />
+          <FilterSelect
+            value={archivedFilter}
+            onChange={(v) => { setArchivedFilter(v as "0" | "1" | "all"); setPage(1); }}
+            options={[
+              { value: "0", label: t("ui.activeOnly") },
+              { value: "1", label: t("ui.archivedOnly") },
+              { value: "all", label: t("ui.activeAndArchived") },
+            ]}
+            allLabel={t("ui.showArchived")}
+            className="md:w-52"
+          />
           {hasActiveFilters && (
             <button onClick={resetFilters} className="text-sm text-gray-500 hover:text-gray-700 underline">
               {t("common.resetFilters")}
@@ -1375,6 +1418,11 @@ export default function CustomersPage() {
                       <button onClick={() => openDetails(customer.id)} className="text-blue-700 hover:underline">
                         {customer.name}
                       </button>
+                      {customer.isActive === false && (
+                        <span className="ms-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                          {t("ui.archivedBadge")}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-sm">
                       {(() => {
@@ -1458,10 +1506,18 @@ export default function CustomersPage() {
                             <Pencil size={14} />{t("common.edit")}
                           </button>
                         )}
-                        {canDeleteCustomer && (
-                          <button onClick={() => handleDelete(customer.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100" title={t("common.delete")}>
-                            <Trash2 size={14} />{t("common.delete")}
-                          </button>
+                        {customer.isActive === false ? (
+                          canEditCustomer && (
+                            <button onClick={() => restoreCustomer(customer)} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100" title={t("ui.restore")}>
+                              <RotateCcw size={14} />{t("ui.restore")}
+                            </button>
+                          )
+                        ) : (
+                          canDeleteCustomer && (
+                            <button onClick={() => handleDelete(customer.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100" title={t("common.delete")}>
+                              <Trash2 size={14} />{t("common.delete")}
+                            </button>
+                          )
                         )}
                       </div>
                     </td>

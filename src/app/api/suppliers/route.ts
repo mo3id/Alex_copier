@@ -34,8 +34,15 @@ async function GET__raw(request?: Request) {
           ],
         }
       : {};
+    // 0 = living rows, 1 = archived, all = both. Archived rows stay reachable.
+    const archivedParam = (new URL(request?.url ?? "http://localhost/api/suppliers").searchParams.get("archived") ?? "").trim();
+    const archivedClause = archivedParam === "1" ? { isActive: false } : archivedParam === "0" ? { isActive: true } : {};
     const suppliers = await prisma.supplier.findMany({
-      ...(scopedCompanyId || q ? { where: { ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}), ...searchWhere } } : {}),
+      where: {
+        ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
+        ...searchWhere,
+        ...archivedClause,
+      },
       include: {
         company: true,
         // The opening balance the books carry for this supplier (2001). It is

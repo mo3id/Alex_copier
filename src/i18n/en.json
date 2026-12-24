@@ -4445,7 +4445,14 @@
     "addAtLeastOneInvoiceItem": "Add at least one line to the invoice: pick the product, the quantity and the price.",
     "discountExceedsTotal": "The discount of {p1} EGP is more than the lines total of {p2} EGP. Lower it or remove it.",
     "discountPercentTooHigh": "The discount of {p1}% is more than 100%. Lower it or remove it.",
-    "refundSplitExpected": "Expected on approval: {p1} EGP back to the customer in cash from the treasury, and {p2} EGP cleared from his balance. (Earlier approved returns on the same invoice reduce the cash part.)"
+    "refundSplitExpected": "Expected on approval: {p1} EGP back to the customer in cash from the treasury, and {p2} EGP cleared from his balance. (Earlier approved returns on the same invoice reduce the cash part.)",
+    "activeOnly": "Active only",
+    "archivedOnly": "Archived only",
+    "activeAndArchived": "Active and archived",
+    "showArchived": "Show archived",
+    "restoreP1ItComesBackTo": "{p1} becomes active again and shows in the lists and screens.",
+    "p1WasRestored": "{p1} was restored.",
+    "archivedBadge": "Archived"
   },
   "guides": {
     "contentsNav": "Guides contents",
