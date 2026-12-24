@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextResponse } from "next/server";
+
+/**
+ * The return preview must describe the save the button will perform. It does
+ * that by calling the same `createSimpleReturns` the route calls, inside a
+ * transaction that is rolled back — so the tests watch that the service is
+ * called with the screen's body and the preview's own transaction, that the
+ * transaction never commits, and that a return is described as pending: stock
+ * and balances move when it is approved, not when it is recorded.
+ */
+
+const mocks = vi.hoisted(() => ({
+  action: vi.fn(),
+  auth: vi.fn(),
+  transaction: vi.fn(),
+  create: vi.fn(),
+}));
+
+vi.mock("@/lib/auth-helpers", () => ({ requireAction: mocks.action, requireAuth: mocks.auth }));
+vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: mocks.transaction } }));
+vi.mock("@/lib/returns-create", () => ({ createSimpleReturns: mocks.create }));
+
+import { POST } from "@/app/api/returns/preview/route";
+
+const tx = {
+  customer: { findUnique: vi.fn(async () => ({ name: "مكتب النور", remainingDebt: 1000 })) },
+  supplier: { findUnique: vi.fn(async () => ({ name: "مورد" })) },
+  product: { findMany: vi.fn(async () => [{ id: "p1", name: "درام MP3055" }]) },
+  warehouse: { findFirst: vi.fn(async () => ({ id: "w1", name: "مخزن القطاعي" })) },
+  warehouseInventory: { findMany: vi.fn(async () => [{ productId: "p1", quantity: 4 }]) },
+};
+
+const post = (body: unknown) =>
+  POST(
+    new Request("http://localhost/api/returns/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
+
+const body = {
+  companyId: "company1",
+  type: "SALE_RETURN",
+  customerId: "cust1",
+  salesOrderId: "so1",
+  items: [{ productId: "p1", quantity: 2, unitPrice: 150, salesOrderItemId: "soi1" }],
+};
+
+describe("POST /api/returns/preview", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.action.mockResolvedValue({ id: "u1", role: "GENERAL_MANAGER", companyId: null, companyAccessIds: [] });
+    mocks.transaction.mockImplementation(async (fn: (t: unknown) => Promise<unknown>) => {
+      try {
+        return await fn(tx);
+      } catch (error) {
+        if ((error as Error).message === "PREVIEW_ROLLBACK") return undefined;
+        throw error;
+      }
+    });
+    mocks.create.mockImplementation(async () =>
+      NextResponse.json(
+        {
+          id: "r1",
+          returnNumber: "RET-2026-0001",
+          items: [{ id: "r1", returnNumber: "RET-2026-0001", productId: "p1", quantity: 2, total: 300 }],
+        },
+        { status: 201 },
+      ),
+    );
+  });
+
+  it("calls the save's own creation with the preview transaction and rolls back", async () => {
+    let aborted = false;
+    let committed = false;
+    mocks.transaction.mockImplementation(async (fn: (t: unknown) => Promise<unknown>) => {
+      try {
+        const result = await fn(tx);
+        committed = true;
+        return result;
+      } catch (error) {
+        aborted = true;
+        throw error;
+      }
+    });
+
+    const res = await post(body);
+    expect(res.status).toBe(200);
+    expect(aborted).toBe(true);
+    expect(committed).toBe(false);
+
+    const [sentBody, sentActor, runner] = mocks.create.mock.calls[0];
+    expect(sentBody).toEqual(body);
+    expect(sentActor).toMatchObject({ id: "u1" });
+    // The runner the route hands over writes inside the preview's transaction.
+    let ranInPreviewTx = false;
+    await runner(async () => {
+      ranInPreviewTx = true;
+      return null;
+    });
+    expect(ranInPreviewTx).toBe(true);
+  });
+
+  it("describes the return, its stock and the customer balance, and says it is pending", async () => {
+    const data = await post(body).then((res) => res.json());
+
+    expect(data.kind).toBe("مرتجع بيع");
+    expect(data.reference).toBe("RET-2026-0001");
+    expect(data.party).toEqual({ label: "العميل", name: "مكتب النور" });
+    expect(data.amounts).toEqual(
+      expect.arrayContaining([expect.objectContaining({ label: "إجمالي المرتجع", value: 300, emphasis: true })]),
+    );
+    const stock = data.effects.find((line: { label: string }) => line.label.includes("درام MP3055"));
+    expect(stock).toMatchObject({ before: 4, after: 6, note: "بيتحرك عند اعتماد المرتجع" });
+    const debt = data.effects.find((line: { label: string }) => line.label.includes("رصيد العميل"));
+    expect(debt).toMatchObject({ before: 1000, after: 700 });
+    expect(data.warnings.join(" ")).toContain("بانتظار الاعتماد");
+  });
+
+  it("passes the save's refusal through instead of inventing a preview", async () => {
+    mocks.create.mockResolvedValue(
+      NextResponse.json({ error: "الكمية المرتجعة (9) تتجاوز المتاح من هذه الفاتورة (2)", code: "EXCEEDS_SOLD_QUANTITY" }, { status: 400 }),
+    );
+
+    const res = await post(body);
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe("EXCEEDS_SOLD_QUANTITY");
+  });
+});

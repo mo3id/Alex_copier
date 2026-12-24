@@ -17,6 +17,7 @@ import PrintMenu from "@/components/PrintMenu";
 import PrinterLoader from "@/components/PrinterLoader";
 import { useI18n, type TFn } from "@/i18n/context";
 import { useToast, useConfirm, useReasonConfirm } from "@/components/UIProvider";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
 import SubmitButton from "@/components/SubmitButton";
 import { DateTimeCell } from "@/components/DateTimeCell";
@@ -522,6 +523,16 @@ export default function ReturnsPage() {
 
   const formTotal = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0), 0);
 
+  // A new return is shown with what it will move before it is recorded. The
+  // numbers come from the preview endpoint, which runs the same creation the
+  // save runs inside a transaction that is rolled back.
+  const [impactPreview, setImpactPreview] = useState<ImpactPreview | null>(null);
+  const [impactLoading, setImpactLoading] = useState(false);
+  const [impactError, setImpactError] = useState<string | null>(null);
+  const [impactBusy, setImpactBusy] = useState(false);
+  const pendingReturnPayload = useRef<Record<string, unknown> | null>(null);
+  const confirmedReturnPayload = useRef<Record<string, unknown> | null>(null);
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -556,27 +567,59 @@ export default function ReturnsPage() {
       }
     }
 
+    const payload = {
+      companyId: form.companyId,
+      type: form.type,
+      ...(form.type === "SALE_RETURN"
+        ? { customerId: form.customerId, salesOrderId: selectedInvoiceId }
+        : { supplierId: form.supplierId, purchaseOrderId: selectedInvoiceId }),
+      reason: form.reason,
+      // One id per save attempt: a double click records one return, not two.
+      clientRequestId: saveRequestId.current || (saveRequestId.current = newClientRequestId("ret")),
+      items: lines.map((line) => ({
+        productId: line.productId,
+        quantity: Number(line.quantity),
+        unitPrice: Number(line.unitPrice),
+        // The invoice line, so the return goes back to the store it came from.
+        ...(form.type === "SALE_RETURN"
+          ? { salesOrderItemId: line.invoiceItemId }
+          : { purchaseOrderItemId: line.invoiceItemId }),
+      })),
+    };
+
+    // What the return will move, before it is recorded.
+    if (confirmedReturnPayload.current !== payload) {
+      pendingReturnPayload.current = payload;
+      setImpactPreview(null);
+      setImpactError(null);
+      setImpactLoading(true);
+      try {
+        const res = await fetch("/api/returns/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          setImpactError(apiErrorMessage(data, t));
+          return;
+        }
+        setImpactPreview(data as ImpactPreview);
+      } catch {
+        setImpactError(t("common.error"));
+      } finally {
+        setImpactLoading(false);
+      }
+      return;
+    }
+
+    await saveReturn(payload);
+  };
+
+  /** The save itself, once the impact has been shown and confirmed. */
+  const saveReturn = async (payload: Record<string, unknown>) => {
     setSaving(true);
     try {
-      const payload = {
-        companyId: form.companyId,
-        type: form.type,
-        ...(form.type === "SALE_RETURN"
-          ? { customerId: form.customerId, salesOrderId: selectedInvoiceId }
-          : { supplierId: form.supplierId, purchaseOrderId: selectedInvoiceId }),
-        reason: form.reason,
-        // One id per save attempt: a double click records one return, not two.
-        clientRequestId: saveRequestId.current || (saveRequestId.current = newClientRequestId("ret")),
-        items: lines.map((line) => ({
-          productId: line.productId,
-          quantity: Number(line.quantity),
-          unitPrice: Number(line.unitPrice),
-          // The invoice line, so the return goes back to the store it came from.
-          ...(form.type === "SALE_RETURN"
-            ? { salesOrderItemId: line.invoiceItemId }
-            : { purchaseOrderItemId: line.invoiceItemId }),
-        })),
-      };
       const res = await fetch("/api/returns", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -591,6 +634,9 @@ export default function ReturnsPage() {
 
       setShowForm(false);
       saveRequestId.current = "";
+      confirmedReturnPayload.current = null;
+      pendingReturnPayload.current = null;
+      setImpactPreview(null);
       resetForm();
       if (data && typeof data === "object" && "id" in data) {
         setReturns((prev) => [data as ReturnRecord, ...prev]);
@@ -604,6 +650,28 @@ export default function ReturnsPage() {
       toastError(t("ui.anErrorOccurredWhileRecording"));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const closeImpact = () => {
+    if (impactBusy) return;
+    pendingReturnPayload.current = null;
+    setImpactPreview(null);
+    setImpactError(null);
+  };
+
+  const confirmImpact = async () => {
+    const payload = pendingReturnPayload.current;
+    if (!payload) return;
+    setImpactBusy(true);
+    confirmedReturnPayload.current = payload;
+    setImpactPreview(null);
+    setImpactError(null);
+    pendingReturnPayload.current = null;
+    try {
+      await saveReturn(payload);
+    } finally {
+      setImpactBusy(false);
     }
   };
 
@@ -1260,6 +1328,18 @@ export default function ReturnsPage() {
           </div>
         </form>
       </FormModal>
+
+      {/* What the return will move, before it is recorded. Same component the
+          other money screens use; the numbers come from the server. */}
+      <ImpactPreviewDialog
+        open={Boolean(impactPreview) || impactLoading || Boolean(impactError)}
+        preview={impactPreview}
+        loading={impactLoading}
+        busy={impactBusy}
+        error={impactError}
+        onCancel={closeImpact}
+        onConfirm={() => void confirmImpact()}
+      />
 
       <FormModal open={!!viewingReturn} onClose={() => setViewingReturn(null)} title={t("returns.returnDetails")}>
         {viewingReturn && (

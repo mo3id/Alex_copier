@@ -1,0 +1,134 @@
+import { NextResponse } from "next/server";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { requireAction, requireAuth } from "@/lib/auth-helpers";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import { previewInRollback } from "@/lib/preview";
+import { createSimpleReturns } from "@/lib/returns-create";
+import { formatNumberAr } from "@/lib/format-number";
+import type { ImpactPreview } from "@/components/ImpactPreviewDialog";
+
+/**
+ * What a return will do, before it is recorded.
+ *
+ * The screen sends the body it would save; this runs the same
+ * `createSimpleReturns` the save runs — inside a transaction that is rolled back
+ * — and reports what the return will move. A new return is recorded as PENDING:
+ * stock, cash and the customer's or supplier's balance move when someone
+ * approves it, so each line here says what will change and when.
+ */
+const money = (value: number | null | undefined) => Math.round(Number(value ?? 0) * 100) / 100;
+
+async function POST__raw(request: Request) {
+  const actor = await requireAction("returns", "add");
+  if (!actor) return authFailure(await requireAuth());
+
+  const body = (await request.json()) as Record<string, unknown>;
+  const denied = crossCompanyResponse(actor, typeof body.companyId === "string" ? body.companyId : null);
+  if (denied) return denied;
+
+  const preview = await previewInRollback<ImpactPreview>(async (tx) => {
+    const companyId = String(body.companyId ?? "");
+    const type = body.type === "PURCHASE_RETURN" ? "PURCHASE_RETURN" : "SALE_RETURN";
+    const customerId = typeof body.customerId === "string" ? body.customerId : "";
+    const supplierId = typeof body.supplierId === "string" ? body.supplierId : "";
+    const items = Array.isArray(body.items) ? body.items : [];
+    const productIds = items
+      .map((item) => (item as { productId?: unknown }).productId)
+      .filter((id): id is string => typeof id === "string" && id.length > 0);
+
+    const partyBefore =
+      type === "SALE_RETURN"
+        ? customerId
+          ? await tx.customer.findUnique({ where: { id: customerId }, select: { name: true, remainingDebt: true } })
+          : null
+        : supplierId
+          ? await tx.supplier.findUnique({ where: { id: supplierId }, select: { name: true } })
+          : null;
+    const productsBefore = await tx.product.findMany({
+      where: { id: { in: productIds } },
+      select: { id: true, name: true },
+    });
+    const warehouse = await tx.warehouse.findFirst({
+      where: { companyId, isMain: true },
+      select: { id: true, name: true },
+    });
+    const stockBefore = warehouse
+      ? await tx.warehouseInventory.findMany({
+          where: { warehouseId: warehouse.id, productId: { in: productIds } },
+          select: { productId: true, quantity: true },
+        })
+      : [];
+    const stockOf = (productId: string) => Number(stockBefore.find((row) => row.productId === productId)?.quantity ?? 0);
+
+    // The save itself, in this transaction: it validates exactly as the route
+    // does, and its rows are what the preview describes.
+    const saved = await createSimpleReturns(body, actor as never, (run) => run(tx as never));
+    const payload = await saved.json().catch(() => null);
+    if (!saved.ok || !payload) {
+      throw Object.assign(new Error(payload?.error ?? "تعذر تجهيز أثر المرتجع"), {
+        code: payload?.code ?? "PREVIEW_REFUSED",
+        status: saved.status,
+      });
+    }
+    const rows = (Array.isArray(payload.items) ? payload.items : [payload]) as {
+      id: string;
+      returnNumber?: string | null;
+      productId: string;
+      quantity: number;
+      total: number;
+      warehouseId?: string | null;
+    }[];
+
+    const total = rows.reduce((sum, row) => sum + Number(row.total ?? 0), 0);
+    const effects = rows.map((row) => {
+      const product = productsBefore.find((item) => item.id === row.productId);
+      return {
+        label: `مخزون ${product?.name ?? ""} في ${warehouse?.name ?? "المستودع الرئيسي"}`,
+        before: stockOf(row.productId),
+        after: stockOf(row.productId) + Number(row.quantity ?? 0),
+        note: "بيتحرك عند اعتماد المرتجع",
+      };
+    });
+    if (type === "SALE_RETURN" && partyBefore && "remainingDebt" in partyBefore) {
+      effects.push({
+        label: "رصيد العميل (المديونية)",
+        before: money(Number(partyBefore.remainingDebt ?? 0)),
+        after: money(Number(partyBefore.remainingDebt ?? 0) - total),
+        note: "بيتحرك عند اعتماد المرتجع",
+      });
+    }
+
+    const warnings: string[] = [];
+    const newQty = rows.reduce((sum, row) => sum + Number(row.quantity ?? 0), 0);
+    if (newQty > 0) {
+      warnings.push(
+        `المرتجع بيتسجل «بانتظار الاعتماد»: المخزون والرصيد مش بيتحركوا غير لما حد يعتمده. لو اترفض، مفيش حاجة بتتغير.`,
+      );
+    }
+    if (type === "SALE_RETURN" && partyBefore && "remainingDebt" in partyBefore) {
+      const after = Number(partyBefore.remainingDebt ?? 0) - total;
+      if (after < 0) {
+        warnings.push(`رصيد العميل بعد الاعتماد هيبقى ${formatNumberAr(money(after))} ج.م — رصيد تحت الحساب.`);
+      }
+    }
+
+    return {
+      kind: type === "SALE_RETURN" ? "مرتجع بيع" : "مرتجع شراء",
+      reference: rows[0]?.returnNumber ?? null,
+      party: partyBefore?.name
+        ? { label: type === "SALE_RETURN" ? "العميل" : "المورد", name: partyBefore.name }
+        : null,
+      amounts: [
+        { label: "إجمالي المرتجع", value: money(total), emphasis: true },
+        { label: "عدد الأسطر", value: rows.length },
+      ],
+      effects,
+      journal: null,
+      warnings,
+    } as ImpactPreview;
+  });
+
+  return NextResponse.json(preview);
+}
+
+export const POST = withApiErrors(POST__raw);
