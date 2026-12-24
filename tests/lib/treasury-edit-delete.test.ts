@@ -433,3 +433,37 @@ describe("Task 2: Treasury voucher edit & soft delete", () => {
     );
   });
 });
+
+describe("a delete that would push the treasury below zero is refused", () => {
+  it("refuses deleting a receipt the box cannot cover, and names the balance", async () => {
+    const tx = createMockTx();
+    const receipt = {
+      id: "rcv-8",
+      companyId: "c1",
+      treasuryId: "tr-1",
+      voucherNumber: "RCV-2026-0008",
+      voucherType: "RECEIPT",
+      direction: "IN",
+      amount: 500,
+      status: "POSTED",
+      isDeleted: false,
+      reversedTransactionId: null,
+      description: "تحصيل",
+      partyType: "CUSTOMER",
+      customerId: null,
+    };
+    tx.treasuryTransaction.findUnique.mockImplementation(async ({ where }: { where: { id?: string; reversedTransactionId?: string } }) =>
+      where.id === "rcv-8" ? receipt : null,
+    );
+    tx.treasuryTransaction.findFirst.mockResolvedValue(null);
+    // The box holds 100; taking the 500 receipt out would leave -400.
+    tx.treasury.findUnique.mockResolvedValue({ id: "tr-1", currentBalance: 100 });
+
+    await expect(
+      softDeleteTreasuryTransaction(tx as never, "rcv-8", "user-1", "حذف سند تحصيل"),
+    ).rejects.toMatchObject({ code: "TREASURY_BALANCE_NEGATIVE" });
+    expect(tx.treasury.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ currentBalance: expect.any(Number) }) }),
+    );
+  });
+});

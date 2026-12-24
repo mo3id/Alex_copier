@@ -575,6 +575,9 @@ export default function PurchasesPage() {
     submitIdempotencyRef.current = null;
     resetOrderForm();
     refresh();
+    // The list has its own request, so a save reloads it directly: the page
+    // must never depend on the refresh plumbing to show the order just saved.
+    void loadOrders();
     notifyDataChanged(["purchases", "products", "inventory", "warehouses", "suppliers"]);
   };
 
@@ -802,6 +805,9 @@ export default function PurchasesPage() {
     }
     if (!saved) return;
     refresh();
+    // The list has its own request, so a save reloads it directly: the page
+    // must never depend on the refresh plumbing to show the order just saved.
+    void loadOrders();
     notifyDataChanged(["purchases", "products", "inventory", "warehouses", "suppliers"]);
     setEditingIc(null);
     setShowIcForm(false);
@@ -835,6 +841,9 @@ export default function PurchasesPage() {
     setPriceHistory({});
     setPriceHistoryLoading({});
     refresh();
+    // The list has its own request, so a save reloads it directly: the page
+    // must never depend on the refresh plumbing to show the order just saved.
+    void loadOrders();
     notifyDataChanged(["purchases", "products", "inventory", "warehouses", "suppliers"]);
     // The same reference the confirm dialog showed, not a bare «تم حذف».
     toastSuccess(successMessage({ action: "deleted", entity: "فاتورة شراء", reference: orderRef, locale }));

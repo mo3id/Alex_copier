@@ -1836,12 +1836,32 @@ async function undoTreasuryTransactionEffects(tx: PrismaTx, original: { expenseI
   }
 }
 
-async function adjustTreasuryBalanceForRemovedPostedTx(tx: PrismaTx, txRow: { status: string; treasuryId: string; direction: string; amount: number }) {
+async function adjustTreasuryBalanceForRemovedPostedTx(
+  tx: PrismaTx,
+  txRow: { status: string; treasuryId: string; direction: string; amount: number; voucherNumber?: string | null },
+) {
   if (txRow.status !== "POSTED") return;
   const treasury = await tx.treasury.findUnique({ where: { id: txRow.treasuryId } });
   if (!treasury) return;
   const delta = txRow.direction === "IN" ? -Number(txRow.amount) : Number(txRow.amount);
   const next = Math.round((Number(treasury.currentBalance) + delta) * 100) / 100;
+  // Removing a receipt that another document already compensated takes the money
+  // in without taking its compensation out, and the box ends up below zero: a
+  // real case had a receipt reversed automatically when its invoice was deleted,
+  // and the receipt was then deleted too, leaving the treasury at -500. A delete
+  // that would do that is refused, and the message says what to do instead.
+  const balance = Math.round(Number(treasury.currentBalance) * 100) / 100;
+  // Refused only when the delete pushes the box further below zero. A box that
+  // is already negative must still be able to lose a reversal, which moves it
+  // back up.
+  if (next < -0.005 && next < balance) {
+    throw new TreasuryError(
+      `حذف السند ده هيخلّي رصيد الخزينة ${next.toFixed(2)} ج.م (الرصيد الحالي ${balance.toFixed(2)}). ` +
+        `ده بيحصل لو السند اتولد عنه سند تعويضي في مستند تاني — اعكس الحركة بدل حذفها، أو راجع حركات الخزينة المرتبطة بالمستند الأول.`,
+      "TREASURY_BALANCE_NEGATIVE",
+      409,
+    );
+  }
   await tx.treasury.update({ where: { id: treasury.id }, data: { currentBalance: next } });
 }
 
