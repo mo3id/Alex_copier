@@ -8,6 +8,7 @@ import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { AccountingError } from "@/lib/accounting/journal";
 import { TreasuryError } from "@/lib/treasury";
 import type { ImpactPreview } from "@/components/ImpactPreviewDialog";
+import { crossCompanyResponse } from "@/lib/company-guard";
 
 /**
  * What a settlement will change, before it is saved.
@@ -25,7 +26,9 @@ async function POST__raw(request: Request) {
   if (!actor) return authFailure(await requireAuth());
 
   try {
-    const body = await request.json();
+    const body = await request.json();    const denied = crossCompanyResponse(actor, typeof body.companyId === "string" ? body.companyId : null);
+    if (denied) return denied;
+
     const amount = Number(body.amount);
     const direction = body.direction === "SUBTRACTION" ? "SUBTRACTION" : "ADDITION";
 

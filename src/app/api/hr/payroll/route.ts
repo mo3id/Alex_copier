@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 import { notifyPayrollReady, notifyPayrollApproved } from "@/lib/hr/hr-notifications";
 import {
   calculatePayrollRun,
@@ -29,6 +30,11 @@ async function GET__raw(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
+    // A query that names another company is refused out loud; the list filter
+    // below would otherwise narrow it to the actor's own company and the screen
+    // would show company1's rows while the header said company2.
+    const denied = crossCompanyResponse(actor as CompanyScopedActor, searchParams.get("companyId"));
+    if (denied) return denied;
     const runId = searchParams.get("runId");
     const monthStr = searchParams.get("month");
     const yearStr = searchParams.get("year");

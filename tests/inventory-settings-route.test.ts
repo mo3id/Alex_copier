@@ -78,12 +78,15 @@ describe("GET /api/inventory/settings", () => {
     expect(await res.json()).toMatchObject({ companyId: "c1", allowNegativeStock: false, warnOnNegativeStock: true });
   });
 
-  it("reads the company's own policy, not another company's", async () => {
+  it("refuses another company's policy out loud", async () => {
     rows.set("c1", { id: "a", companyId: "c1", allowNegativeStock: false, warnOnNegativeStock: true });
     rows.set("c2", { id: "b", companyId: "c2", allowNegativeStock: true, warnOnNegativeStock: false });
-    // The general manager may name a company; a company manager may not.
+    // The general manager may name a company; a company manager may not, and the
+    // refusal is answered instead of quietly reading the actor's own company
+    // (rule changed deliberately on 2026-12-24).
     const res = await get("?companyId=c2");
-    expect((await res.json()).companyId).toBe("c1");
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("CROSS_COMPANY");
   });
 
   it("lets the general manager read the company they ask for", async () => {
@@ -130,11 +133,13 @@ describe("PUT /api/inventory/settings", () => {
     expect(updates[0].data).toEqual({ allowNegativeStock: true, warnOnNegativeStock: false });
   });
 
-  it("cannot be pointed at another company through the body", async () => {
-    await put({ companyId: "c2", allowNegativeStock: true });
-    expect(updates).toHaveLength(1);
-    // The row that was created and updated belongs to the actor's own company.
-    expect([...rows.keys()]).toEqual(["c1"]);
+  it("refuses to be pointed at another company through the body", async () => {
+    const res = await put({ companyId: "c2", allowNegativeStock: true });
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("CROSS_COMPANY");
+    // Nothing was written, for either company (rule changed deliberately on
+    // 2026-12-24: the refusal is explicit instead of a silent re-target).
+    expect(updates).toHaveLength(0);
     expect(rows.get("c2")).toBeUndefined();
   });
 

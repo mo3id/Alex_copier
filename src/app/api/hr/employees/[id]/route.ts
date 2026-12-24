@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { employeeCrossCompanyResponse } from "@/lib/services/hr/company-scope";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 import { checkEgyptPhone } from "@/lib/phone";
 import { isValidEmail } from "@/lib/validators";
 import {
@@ -64,6 +66,13 @@ async function PUT__raw(
 
     const { id } = await params;
     const body = await request.json();
+    // Moving an employee into another company is a write into that company, not
+    // only into the one the employee left: refuse before any lookup.
+    const companyDenied = crossCompanyResponse(
+      actor as CompanyScopedActor,
+      typeof body.companyId === "string" ? body.companyId : null,
+    );
+    if (companyDenied) return companyDenied;
     // One phone rule for the whole app: an Egyptian mobile, stored locally.
     const phoneCheck = checkEgyptPhone(body.phone);
     if (!phoneCheck.ok) {

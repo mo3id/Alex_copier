@@ -10,6 +10,7 @@ import {
   TRADE_IN_CONDITIONS,
   REPLACEMENT_REASONS,
 } from "@/lib/machine-replacement";
+import { crossCompanyResponse } from "@/lib/company-guard";
 
 /**
  * GET — everything the replace dialog needs, in one round trip:
@@ -137,7 +138,9 @@ async function POST__raw(
     const { id } = await params;
     const body = (await request.json()) as Record<string, unknown>;
 
-    const companyId = typeof body.companyId === "string" ? body.companyId.trim() : "";
+    const companyId = typeof body.companyId === "string" ? body.companyId.trim() : "";    const denied = crossCompanyResponse(actor, companyId);
+    if (denied) return denied;
+
     if (!companyId) {
       return NextResponse.json(
         { error: "اختر الشركة التي تستلم الماكينة المستردة", code: "COMPANY_REQUIRED" },

@@ -289,7 +289,7 @@ describe("HR API — company scoping", () => {
     );
   });
 
-  it("allows a company editor to move an employee to another existing company", async () => {
+  it("refuses moving an employee into another company", async () => {
     mocks.db.employee.findUnique.mockResolvedValue({
       id: "emp1",
       companyId: "c1",
@@ -307,11 +307,12 @@ describe("HR API — company scoping", () => {
 
     const res = await employeeById.PUT(POST({ companyId: "c2" }), params("emp1"));
 
-    expect(res.status).toBe(200);
-    expect((await res.json()).companyId).toBe("c2");
-    expect(mocks.db.employee.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ companyId: "c2" }) }),
-    );
+    // Moving an employee into another company is a write into that company, so a
+    // company editor is refused (rule changed deliberately on 2026-12-24). The
+    // move stays available to the general manager, who is group level.
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("CROSS_COMPANY");
+    expect(mocks.db.employee.update).not.toHaveBeenCalled();
   });
 
   it("refuses to move an employee to an unknown company", async () => {

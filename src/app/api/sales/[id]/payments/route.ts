@@ -8,6 +8,7 @@ import { getEffectiveTotal } from "@/lib/payment-status";
 import { salesPaymentNote } from "@/lib/customer-credit";
 import { traceError } from "@/lib/prisma-errors";
 import { postTreasuryTransaction, TreasuryError, distributeCustomerPaymentToOrders } from "@/lib/treasury";
+import { crossCompanyResponse } from "@/lib/company-guard";
 
 /**
  * POST /api/sales/[id]/payments
@@ -32,6 +33,12 @@ async function POST__raw(
     const { id: orderId } = await params;
     const body = await request.json();
     const { amount, paymentDate, notes } = body;
+
+    // The company a collection is banked into is named by the client; refuse a
+    // company this user may not act on before the order is even read.
+    const requestedCompanyId = typeof body.companyId === "string" ? body.companyId.trim() : "";
+    const denied = crossCompanyResponse(actor, requestedCompanyId);
+    if (denied) return denied;
 
     const paymentAmount = Number(amount);
     if (!paymentAmount || paymentAmount <= 0) {
@@ -75,7 +82,6 @@ async function POST__raw(
       return NextResponse.json({ error: "تاريخ الدفع غير صالح", code: "INVALID_PAYMENT_DATE" }, { status: 400 });
     }
 
-    const requestedCompanyId = typeof body.companyId === "string" ? body.companyId.trim() : "";
     const companyId = requestedCompanyId || order.companyId;
     if (!companyId) {
       return NextResponse.json(

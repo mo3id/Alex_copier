@@ -7,6 +7,7 @@ import { duplicateProductMessage, findProductWithSameName } from "@/lib/product-
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
+import { crossCompanyResponse } from "@/lib/company-guard";
 
 const PRODUCT_TYPES = ["MACHINE", "SPARE_PART"];
 
@@ -106,7 +107,12 @@ async function POST__raw(request: Request) {
     }
 
     const body = await request.json();
-    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const name = typeof body.name === "string" ? body.name.trim() : "";    // The company this record belongs to is named by the client; refuse a
+    // company this user may not act on before anything else is validated.
+    const denied = crossCompanyResponse(actor, typeof body.companyId === "string" ? body.companyId : null);
+    if (denied) return denied;
+
+
     if (!name) {
       return NextResponse.json({ error: "اسم المنتج مطلوب", code: "NAME_REQUIRED" }, { status: 400 });
     }
@@ -120,6 +126,7 @@ async function POST__raw(request: Request) {
     }
 
     const companyId = typeof body.companyId === "string" ? body.companyId : "";
+
     if (!companyId) {
       return NextResponse.json({ error: "الشركة مطلوبة", code: "COMPANY_REQUIRED" }, { status: 400 });
     }

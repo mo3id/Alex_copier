@@ -5,6 +5,7 @@ import {
   getInventorySettings,
   updateInventorySettings,
 } from "@/lib/services/inventory/inventory-settings-service";
+import { crossCompanyResponse } from "@/lib/company-guard";
 
 /**
  * The company's negative-stock policy.
@@ -25,6 +26,8 @@ async function GET__raw(request: Request) {
     const { searchParams } = new URL(request.url);
     // The general manager has no company of their own, so they may ask for a
     // specific one; everyone else is pinned to their own company.
+    const denied = crossCompanyResponse(actor, searchParams.get("companyId"));
+    if (denied) return denied;
     const companyId = actor.companyId ?? searchParams.get("companyId");
     if (!companyId) {
       // The screen reads this exact sentence as "ask me which company" and shows
@@ -53,6 +56,8 @@ async function PUT__raw(request: Request) {
     // A company manager can only ever write their own company's policy: the
     // body is not allowed to choose the company, so it is read but not trusted
     // when the actor already has one.
+    const denied = crossCompanyResponse(actor, typeof body.companyId === "string" ? body.companyId : null);
+    if (denied) return denied;
     const companyId = actor.companyId ?? body.companyId;
     if (!companyId) {
       return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { crossCompanyResponse } from "@/lib/company-guard";
 
 async function GET__raw() {
   try {
@@ -31,7 +32,9 @@ async function POST__raw(request: Request) {
 
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";
-    const companyId = typeof body.companyId === "string" ? body.companyId : "";
+    const companyId = typeof body.companyId === "string" ? body.companyId : "";    const denied = crossCompanyResponse(actor, companyId);
+    if (denied) return denied;
+
 
     if (!name || !companyId) {
       return NextResponse.json({ error: "اسم الفئة والشركة مطلوبان" }, { status: 400 });

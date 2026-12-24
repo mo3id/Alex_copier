@@ -3,6 +3,7 @@ import { checkOverdraft, INSUFFICIENT_FUNDS_CONFIRM_CODE } from "@/lib/treasury-
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 import {
   createLoan,
   approveLoan,
@@ -45,6 +46,11 @@ async function GET__raw(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
+    // A query that names another company is refused out loud; the list filter
+    // below would otherwise narrow it to the actor's own company and the screen
+    // would show company1's rows while the header said company2.
+    const denied = crossCompanyResponse(actor as CompanyScopedActor, searchParams.get("companyId"));
+    if (denied) return denied;
     const employeeId = searchParams.get("employeeId");
     const status = enumFilter(searchParams.get("status"), ADVANCE_STATUSES);
     const summaryOnly = searchParams.get("summaryOnly");

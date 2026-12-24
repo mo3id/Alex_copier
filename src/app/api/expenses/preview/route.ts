@@ -7,6 +7,7 @@ import { createExpensesInTx, type ExpenseLineInput } from "@/lib/expenses/create
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { TreasuryError } from "@/lib/treasury";
 import type { ImpactPreview } from "@/components/ImpactPreviewDialog";
+import { crossCompanyResponse } from "@/lib/company-guard";
 
 /**
  * What these expenses will change, before they are saved.
@@ -25,7 +26,9 @@ async function POST__raw(request: Request) {
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    const companyId = typeof body.companyId === "string" ? body.companyId : "";
+    const companyId = typeof body.companyId === "string" ? body.companyId : "";    const denied = crossCompanyResponse(actor, companyId);
+    if (denied) return denied;
+
     const items = (Array.isArray(body.items) ? body.items : []) as ExpenseLineInput[];
 
     const preview = await previewInRollback<ImpactPreview>(async (tx) => {

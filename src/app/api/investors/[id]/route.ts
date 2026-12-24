@@ -9,6 +9,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { buildInvestorStatement } from "@/lib/investor-statement";
 import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction, voucherEffectCompanyId, writeTreasuryAudit } from "@/lib/treasury";
 import { canActInTreasuryCompany, type CompanyScopedActor } from "@/lib/company-scope";
+import { crossCompanyResponse } from "@/lib/company-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -124,6 +125,9 @@ async function PUT__raw(
       if (!companyId) {
         return NextResponse.json({ error: "لازم تحدد الشركة اللي المستثمر تابع ليها", code: "COMPANY_REQUIRED" }, { status: 400 });
       }
+      // Moving an investor into another company is a write into that company.
+      const denied = crossCompanyResponse(actor as CompanyScopedActor, companyId);
+      if (denied) return denied;
       const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
       if (!company) {
         return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });

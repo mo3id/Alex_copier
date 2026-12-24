@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { crossCompanyResponse } from "@/lib/company-guard";
 
 async function GET__raw(request?: Request) {
   try {
@@ -48,7 +49,12 @@ async function POST__raw(request: Request) {
     }
 
     const body = await request.json();
-    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const name = typeof body.name === "string" ? body.name.trim() : "";    // The company this record belongs to is named by the client; refuse a
+    // company this user may not act on before anything else is validated.
+    const denied = crossCompanyResponse(actor, typeof body.companyId === "string" ? body.companyId : null);
+    if (denied) return denied;
+
+
     if (!name) {
       return NextResponse.json(
         { error: "اسم المستودع مطلوب", code: "NAME_REQUIRED" },
@@ -57,6 +63,7 @@ async function POST__raw(request: Request) {
     }
 
     const companyId = typeof body.companyId === "string" ? body.companyId : "";
+
     if (!companyId) {
       return NextResponse.json(
         { error: "الشركة مطلوبة", code: "COMPANY_REQUIRED" },

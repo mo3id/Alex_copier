@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePageAccess } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 /**
  * The replacement log: every machine taken back from a customer, what it
@@ -19,7 +21,9 @@ async function GET__raw(request: Request) {
 
     const params = new URL(request.url).searchParams;
     const contractId = params.get("contractId");
-    const companyId = params.get("companyId");
+    const companyId = params.get("companyId");    const denied = crossCompanyResponse(user as CompanyScopedActor, companyId);
+    if (denied) return denied;
+
     const serialNumber = params.get("serialNumber")?.trim();
 
     const rows = await prisma.machineReplacement.findMany({
