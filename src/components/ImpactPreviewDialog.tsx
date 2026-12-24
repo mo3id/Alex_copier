@@ -2,6 +2,7 @@
 
 import FormModal from "@/components/FormModal";
 import { useI18n } from "@/i18n/context";
+import { formatNumberAr } from "@/lib/format-number";
 
 /**
  * What a save is about to do, before it does it.
@@ -58,15 +59,15 @@ export type ImpactPreviewDialogProps = {
   onConfirm: () => void;
 };
 
-const numberFormat = new Intl.NumberFormat("ar-EG", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
+/**
+ * Every figure goes through the app's one formatter: Arabic words, Latin digits
+ * (1,234.56 — never ١٢٣). A new window that printed Arabic-Indic digits broke the
+ * rule every other screen follows.
+ */
 function figure(value: number | string | null | undefined): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "string") return value;
-  return numberFormat.format(value);
+  return formatNumberAr(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 export default function ImpactPreviewDialog({

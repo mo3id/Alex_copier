@@ -15,7 +15,8 @@ import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPrev
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const money = new Intl.NumberFormat("ar-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// The house style: Arabic words, Latin digits.
+const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const preview: ImpactPreview = {
   kind: "سند صرف نقدية",
@@ -125,5 +126,13 @@ describe("ImpactPreviewDialog", () => {
     await render({ preview: null, loading: true });
     expect(container.textContent ?? "").toContain("بنحسب أثر العملية");
     expect(button("تأكيد الحفظ")?.disabled).toBe(true);
+  });
+
+  it("prints Latin digits, never Arabic-Indic ones", async () => {
+    await render({});
+    const shown = container.textContent ?? "";
+    // ١٢٣ is a defect here: the reader's bank statements and keyboard use 123.
+    expect(/[\u0660-\u0669\u06F0-\u06F9]/.test(shown)).toBe(false);
+    expect(shown).toContain(money.format(5000));
   });
 });

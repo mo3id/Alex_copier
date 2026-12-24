@@ -14,5 +14,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ type
   url.pathname = "/api/invoices";
   url.searchParams.set("type", type);
   url.searchParams.set("id", id);
-  return invoiceDocument(new Request(url, { headers: request.headers }));
+  const response = await invoiceDocument(new Request(url, { headers: request.headers }));
+  // A print page prints itself: the button opens the document, and the person
+  // gets the print dialog without hunting for it.
+  if (!response.ok || !response.headers.get("content-type")?.startsWith("text/html")) return response;
+  const html = await response.text();
+  const withPrint = html.includes("</body>")
+    ? html.replace("</body>", "<script>window.addEventListener('load',function(){setTimeout(function(){window.print()},150)})</script></body>")
+    : `${html}<script>window.addEventListener('load',function(){setTimeout(function(){window.print()},150)})</script>`;
+  return new Response(withPrint, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, no-store",
+    },
+  });
 }

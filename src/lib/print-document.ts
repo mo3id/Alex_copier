@@ -5,8 +5,10 @@ export function printHtmlDocument(html: string, title: string): Promise<void> {
     frame.title = title;
     frame.setAttribute("aria-hidden", "true");
     frame.tabIndex = -1;
-    // Allow the browser's print dialog, but never execute scripts in the markup.
-    frame.setAttribute("sandbox", "allow-same-origin allow-modals");
+    // No sandbox: a sandboxed frame's document is not what the print preview
+    // reads, and the sheet came out blank. The markup is ours (built by the
+    // templates in this app), never user-supplied HTML.
+
     Object.assign(frame.style, {
       position: "fixed", left: "-10000px", top: "0", width: "794px", height: "1123px", border: "0",
     });
@@ -60,8 +62,14 @@ export async function printInvoiceDocument(
   // actually loaded. The sandboxed iframe this replaced printed a blank sheet.
   if (typeof window !== "undefined" && typeof window.open === "function") {
     const printParams = new URLSearchParams({ format, lang, dir: lang === "ar" ? "rtl" : "ltr" });
-    const tab = window.open(`/print/${type}/${encodeURIComponent(id)}?${printParams.toString()}`, "_blank", "noopener");
-    if (tab) return;
+    // No "noopener" here: a noopener window is returned as null by every
+    // browser, so this call always fell through to the sandboxed iframe below —
+    // which is exactly the blank sheet that came out of the printer.
+    const tab = window.open(`/print/${type}/${encodeURIComponent(id)}?${printParams.toString()}`, "_blank");
+    if (tab) {
+      // The page is same-origin and prints itself on load; nothing else to do.
+      return;
+    }
   }
   // A blocked popup still has to print something: fall back to the frame.
   const response = await fetch(`/api/invoices?${params}`, { cache: "no-store", redirect: "error" });
