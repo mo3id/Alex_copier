@@ -26,6 +26,20 @@ const testAccounts = [
   { name: "مؤمن", phone: "01000000059", password: "password123", role: "مهندس صيانة", color: "bg-cyan-100 text-cyan-700" },
 ];
 
+
+/**
+ * Where to land after signing in.
+ *
+ * An expired session sends the reader here with the page he was on. Dropping him
+ * on the dashboard made him hunt for it again, which is the same as losing his
+ * place. Only a path on this site is accepted, never an absolute URL.
+ */
+function nextPath(): string {
+  if (typeof window === "undefined") return "/";
+  const next = new URLSearchParams(window.location.search).get("next") ?? "";
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
+}
+
 export default function LoginPage() {
   const { t, locale } = useI18n();
   const router = useRouter();
@@ -57,7 +71,7 @@ export default function LoginPage() {
     if (result?.error) {
       setError(t("ui.thePhoneNumberOrThe"));
     } else {
-      router.push("/");
+      router.push(nextPath());
       return;
     }
 
@@ -77,7 +91,7 @@ export default function LoginPage() {
     if (result?.error) {
       setError(t("ui.signingInToTheDemo"));
     } else {
-      router.push("/");
+      router.push(nextPath());
       return;
     }
 

@@ -278,3 +278,8 @@ export async function GET(request: Request) {
       .map((row) => ({ id: row.actorId, name: row.actorName, count: row._count._all })),
   });
 }
+
+// A write that reverses stock, vouchers and the ledger in one transaction must
+// be allowed to finish: the default function limit kills it mid-way and the
+// screen gets no answer at all.
+export const maxDuration = 60;
