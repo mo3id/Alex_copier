@@ -11,6 +11,7 @@ import {
   startOfEgyptMonth,
 } from "@/lib/datetime";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { liveMovementSums } from "@/lib/treasury-live";
 import { buildCustomerCompanyBalances } from "@/lib/customer-company-balance";
 import {
   OPEN_REQUEST_STATUSES,
@@ -738,25 +739,20 @@ async function GET__raw(request: Request) {
       ...(companyId ? { companyId } : {}),
     });
 
-    const [periodMovement, todayMovement] = await Promise.all([
-      prisma.treasuryTransaction.groupBy({
-        by: ["direction"],
-        where: movementWhere(period.from, period.to),
-        _sum: { amount: true },
-        _count: { _all: true },
-      }),
-      prisma.treasuryTransaction.groupBy({
-        by: ["direction"],
-        where: movementWhere(todayStart, new Date(now.getTime() + 1)),
-        _sum: { amount: true },
-        _count: { _all: true },
-      }),
+    // Live movements only: a voucher and the reversal that cancels it are one
+    // event, not two. Counting both made «صافي حركة النهاردة» read 12,348 in and
+    // 12,348 out on a day whose money never moved, and it counted a receipt that
+    // its invoice's delete had already reversed. The gross figure is kept, named
+    // as gross, for whoever wants to see every row that touched the box.
+    const [periodLive, todayLive] = await Promise.all([
+      liveMovementSums(prisma as never, movementWhere(period.from, period.to)),
+      liveMovementSums(prisma as never, movementWhere(todayStart, new Date(now.getTime() + 1))),
     ]);
-
-    const sumFor = (rows: typeof periodMovement, direction: "IN" | "OUT") =>
-      round2(Number(rows.find((row) => row.direction === direction)?._sum.amount ?? 0));
-    const countFor = (rows: typeof periodMovement) =>
-      rows.reduce((sum, row) => sum + Number(row._count._all ?? 0), 0);
+    const periodMovement = periodLive;
+    const todayMovement = todayLive;
+    const sumFor = (live: typeof periodLive, direction: "IN" | "OUT") =>
+      direction === "IN" ? live.in : live.out;
+    const countFor = (live: typeof periodLive) => live.count;
 
     const [transfers, pendingIn, pendingOut] = await Promise.all([
       prisma.$queryRaw<{ count: number; amount: number }[]>`
@@ -804,6 +800,19 @@ async function GET__raw(request: Request) {
       todayIn: sumFor(todayMovement, "IN"),
       todayOut: sumFor(todayMovement, "OUT"),
       todayCount: countFor(todayMovement),
+      // Every row, cancellations included — never labelled «صافي».
+      gross: {
+        in: periodLive.grossIn,
+        out: periodLive.grossOut,
+        todayIn: todayLive.grossIn,
+        todayOut: todayLive.grossOut,
+      },
+      reversed: {
+        in: periodLive.reversedIn,
+        out: periodLive.reversedOut,
+        todayIn: todayLive.reversedIn,
+        todayOut: todayLive.reversedOut,
+      },
       negative: treasuries
         .filter((treasury) => Number(treasury.currentBalance ?? 0) < 0)
         .map((treasury) => ({

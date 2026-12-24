@@ -846,6 +846,30 @@ async function DELETE__raw(
       // receipt keeps covering the customer's other invoices.
       if (collectedElsewhere > 0.01) {
         const treasury = await requireCompanyTreasury(tx as never, existing.companyId);
+        // When one live receipt of exactly this amount covered the invoice, that
+        // receipt is the document this refund reverses — so the refund says so.
+        // Without the link the original stayed «live»: RCV-2026-0024 kept reading
+        // as a live receipt and the cash position counted 100 in and 100 out
+        // while the box was back at zero. A refund that only takes part of a
+        // receipt keeps no link: the rest of that receipt is still live money.
+        const refundedReceipt =
+          typeof tx.treasuryTransaction?.findFirst === "function"
+            ? await tx.treasuryTransaction.findFirst({
+                where: {
+                  customerId: existing.customerId,
+                  voucherType: "RECEIPT",
+                  partyType: "CUSTOMER",
+                  status: "POSTED",
+                  isDeleted: false,
+                  reversedTransactionId: null,
+                  customerPaymentId: { not: null },
+                  amount: { gte: collectedElsewhere - 0.01, lte: collectedElsewhere + 0.01 },
+                  ...(existing.companyId ? { companyId: existing.companyId } : {}),
+                },
+                orderBy: { transactionDate: "desc" },
+                select: { id: true },
+              })
+            : null;
         await postTreasuryTransaction(tx as never, {
           companyId: existing.companyId,
           treasuryId: treasury.id,
@@ -861,6 +885,7 @@ async function DELETE__raw(
           // blocked by the box's balance: the cash being returned is the cash
           // this receipt brought.
           allowNegativeOverride: true,
+          ...(refundedReceipt ? { reversedTransactionId: refundedReceipt.id } : {}),
         });
       }
       // The collections taken against this invoice go with it, and so do their

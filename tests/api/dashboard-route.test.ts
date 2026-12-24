@@ -114,14 +114,6 @@ function stubMoneyQueries() {
     },
   ]);
   // Called twice: the selected period, then today.
-  db.treasuryTransaction.groupBy
-    .mockResolvedValueOnce([
-      { direction: "IN", _sum: { amount: 30_000 }, _count: { _all: 4 } },
-      { direction: "OUT", _sum: { amount: 50_000 }, _count: { _all: 6 } },
-    ])
-    .mockResolvedValueOnce([
-      { direction: "IN", _sum: { amount: 1_000 }, _count: { _all: 1 } },
-    ]);
   // Every later call is the in/out flow breakdown by party type: none here.
   db.treasuryTransaction.groupBy.mockResolvedValue([]);
   // Receivables come from Customer.remainingDebt, the figure the balances screen
@@ -137,6 +129,16 @@ function stubMoneyQueries() {
   db.salesOrder.findMany.mockResolvedValue([]);
   db.customerPayment.findMany.mockResolvedValue([]);
   db.settlement.findMany.mockResolvedValue([]);
+  // The cash cards read live movements: the period first, then today. A
+  // voucher and its reversal cancel each other, so no pair is modelled here.
+  db.treasuryTransaction.findMany
+    .mockResolvedValueOnce([
+      { id: "t1", direction: "IN", amount: 30_000, reversedTransactionId: null },
+      { id: "t2", direction: "OUT", amount: 50_000, reversedTransactionId: null },
+    ])
+    .mockResolvedValueOnce([
+      { id: "t3", direction: "IN", amount: 1_000, reversedTransactionId: null },
+    ]);
   db.treasuryTransaction.findMany.mockResolvedValue([]);
   db.returnTransaction.findMany.mockResolvedValue([]);
   db.treasury.groupBy.mockResolvedValue([{ companyId: "c1", _sum: { currentBalance: -20_000 } }]);
