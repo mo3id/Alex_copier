@@ -270,6 +270,19 @@ async function DELETE__raw(
     // alive: that used to make a supplier undeletable forever.
     const usage = await supplierUsage(id);
     if (usage.live > 0) {
+      // Already archived: archiving again changes nothing, so name what is
+      // really holding it instead of answering «archived» a second time.
+      const current = await prisma.supplier.findUnique({ where: { id }, select: { isActive: true } });
+      if (current && current.isActive === false) {
+        return NextResponse.json(
+          {
+            error: `المورد مؤرشف بالفعل، ومش ممكن يتمسح نهائيًا لأنه لسه مرتبط بـ${usage.details.map((d) => `${d.label} ${d.count}`).join("، ")}. اقفل الارتباطات الأول أو استرجعه لو محتاجه.`,
+            code: "SUPPLIER_ARCHIVED_HAS_LINKS",
+            usage: usage.details,
+          },
+          { status: 409 },
+        );
+      }
       const archived = await prisma.supplier.update({
         where: { id },
         data: { isActive: false },

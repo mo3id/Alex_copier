@@ -1507,11 +1507,18 @@ export default function CustomersPage() {
                           </button>
                         )}
                         {customer.isActive === false ? (
-                          canEditCustomer && (
-                            <button onClick={() => restoreCustomer(customer)} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100" title={t("ui.restore")}>
-                              <RotateCcw size={14} />{t("ui.restore")}
-                            </button>
-                          )
+                          <>
+                            {canEditCustomer && (
+                              <button onClick={() => restoreCustomer(customer)} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100" title={t("ui.restore")}>
+                                <RotateCcw size={14} />{t("ui.restore")}
+                              </button>
+                            )}
+                            {canDeleteCustomer && (
+                              <button onClick={() => handleDelete(customer.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100" title={t("ui.deletePermanently")}>
+                                <Trash2 size={14} />{t("ui.deletePermanently")}
+                              </button>
+                            )}
+                          </>
                         ) : (
                           canDeleteCustomer && (
                             <button onClick={() => handleDelete(customer.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100" title={t("common.delete")}>

@@ -66,6 +66,13 @@ describe("the customers screen offers the way back", () => {
     expect(page).toContain('params.set("archived", archivedFilter)');
   });
 
+  it("the suppliers screen has the same switch and restore", () => {
+    const suppliers = read("src/app/(dashboard)/suppliers/page.tsx");
+    expect(suppliers).toContain("archivedFilter");
+    expect(suppliers).toContain('query.set("archived", archivedFilter)');
+    expect(suppliers).toContain("restoreSupplier");
+  });
+
   it("restores an archived row from the row itself", () => {
     expect(page).toContain("restoreCustomer");
     expect(page).toContain('body: JSON.stringify({ isActive: true })');
@@ -76,8 +83,16 @@ describe("the customers screen offers the way back", () => {
     expect(page).toContain('t("ui.archivedBadge")');
   });
 
-  it("does not offer the delete that would only archive it again", () => {
-    // The delete button is replaced by restore on an archived row.
+  it("offers restore and a permanent delete on an archived row", () => {
     expect(page).toContain("customer.isActive === false ?");
+    expect(page).toContain('t("ui.deletePermanently")');
+  });
+
+  it("the permanent delete on an archived row explains what still holds it", () => {
+    const route = read("src/app/api/customers/[id]/route.ts");
+    expect(route).toContain('code: "CUSTOMER_ARCHIVED_HAS_LINKS"');
+    expect(route).toContain("مش ممكن يتمسح نهائيًا");
+    const supplier = read("src/app/api/suppliers/[id]/route.ts");
+    expect(supplier).toContain('code: "SUPPLIER_ARCHIVED_HAS_LINKS"');
   });
 });

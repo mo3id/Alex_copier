@@ -8,11 +8,12 @@ import Link from "next/link";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
+import FilterSelect from "@/components/FilterSelect";
 import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
 import { buildExportPayload } from "@/lib/entity-columns";
-import { Eye, FileText, Pencil, Plus, Trash2, Upload, Save, Wallet, Truck, Users, Building2, Printer, Package } from "lucide-react";
+import { Eye, FileText, Pencil, Plus, RotateCcw, Trash2, Upload, Save, Wallet, Truck, Users, Building2, Printer, Package } from "lucide-react";
 import ImportDialog from "@/components/ImportDialog";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import FormModal from "@/components/FormModal";
@@ -108,6 +109,9 @@ export default function SuppliersPage() {
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [companyFilter, setCompanyFilter] = useState("");
+  // «الكل» keeps the archived suppliers in reach: a supplier archived because he
+  // still carried invoices used to leave the list for good.
+  const [archivedFilter, setArchivedFilter] = useState<"0" | "1" | "all">("0");
   const [showImport, setShowImport] = useState(false);
   const [page, setPage] = useState(1);
   const [orders, setOrders] = useState<PurchaseOrderLite[]>([]);
@@ -130,6 +134,7 @@ export default function SuppliersPage() {
       query.set("pageSize", String(PAGE_SIZE));
       if (search.trim()) query.set("q", search.trim());
       if (companyFilter) query.set("companyId", companyFilter);
+      query.set("archived", archivedFilter);
       const [res, companyRes] = await Promise.all([fetch(`/api/suppliers?${query.toString()}`, { cache: "no-store" }), fetch("/api/companies", { cache: "no-store" })]);
       if (!res.ok) {
         const failure = await res.json().catch(() => null);
@@ -169,13 +174,13 @@ export default function SuppliersPage() {
   useEffect(() => {
     fetchSuppliers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search, companyFilter]);
+  }, [page, search, companyFilter, archivedFilter]);
   const { refresh, refreshing } = useAutoRefresh(fetchSuppliers, ["suppliers", "purchases", "returns", "payments"]);
 
   // The server already applied the filter and the page window; these are the
   // rows on screen and the totals for everything that matched.
   const filtered = suppliers;
-  const hasActiveFilters = companyFilter !== "" || search !== "";
+  const hasActiveFilters = companyFilter !== "" || search !== "" || archivedFilter !== "0";
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const paged = filtered;
@@ -347,6 +352,31 @@ export default function SuppliersPage() {
       toastSuccess(successMessage({ action: "saved", entity: "مورد", reference: savedName || null, locale }));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const restoreSupplier = async (supplier: { id: string; name: string }) => {
+    const confirmed = await confirmAction({
+      title: `${t("ui.restore")}: ${supplier.name}`,
+      message: t("ui.restoreP1ItComesBackTo", { p1: supplier.name }),
+    });
+    if (!confirmed) return;
+    try {
+      const res = await fetch(`/api/suppliers/${supplier.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: true }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toastError(apiErrorMessage(data, t));
+        return;
+      }
+      toastSuccess(t("ui.p1WasRestored", { p1: supplier.name }));
+      refresh({ force: true });
+      notifyDataChanged(["suppliers", "purchases"]);
+    } catch {
+      toastError(t("common.error"));
     }
   };
 
@@ -779,8 +809,19 @@ export default function SuppliersPage() {
             placeholder={t("suppliers.searchPlaceholder")}
           />
         </div>
+        <FilterSelect
+          value={archivedFilter}
+          onChange={(v) => { setArchivedFilter(v as "0" | "1" | "all"); setPage(1); }}
+          options={[
+            { value: "0", label: t("ui.activeOnly") },
+            { value: "1", label: t("ui.archivedOnly") },
+            { value: "all", label: t("ui.activeAndArchived") },
+          ]}
+          allLabel={t("ui.showArchived")}
+          className="md:w-52"
+        />
         {hasActiveFilters && (
-          <button onClick={() => { setSearch(""); setCompanyFilter(""); }} className="text-sm text-gray-500 hover:text-gray-700 underline">
+          <button onClick={() => { setSearch(""); setCompanyFilter(""); setArchivedFilter("0"); }} className="text-sm text-gray-500 hover:text-gray-700 underline">
             {t("common.resetFilters")}
           </button>
         )}
@@ -870,9 +911,24 @@ export default function SuppliersPage() {
                         {canEdit && <button onClick={() => openEdit(supplier)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("common.edit")}>
                           <Pencil size={14} />{t("common.edit")}
                         </button>}
-                        {canDelete && <button onClick={() => handleDelete(supplier.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100" title={t("common.delete")}>
-                          <Trash2 size={14} />{t("common.delete")}
-                        </button>}
+                        {supplier.isActive === false ? (
+                          <>
+                            {canEdit && (
+                              <button onClick={() => restoreSupplier(supplier)} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100" title={t("ui.restore")}>
+                                <RotateCcw size={14} />{t("ui.restore")}
+                              </button>
+                            )}
+                            {canDelete && (
+                              <button onClick={() => handleDelete(supplier.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100" title={t("ui.deletePermanently")}>
+                                <Trash2 size={14} />{t("ui.deletePermanently")}
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          canDelete && <button onClick={() => handleDelete(supplier.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100" title={t("common.delete")}>
+                            <Trash2 size={14} />{t("common.delete")}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

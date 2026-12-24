@@ -339,6 +339,19 @@ async function DELETE__raw(
     // had just created by mistake.
     const usage = await customerUsage(id);
     if (usage.live > 0) {
+      // Already archived: archiving again changes nothing, so say what is really
+      // holding it instead of answering «archived» a second time.
+      const current = await prisma.customer.findUnique({ where: { id }, select: { isActive: true } });
+      if (current && current.isActive === false) {
+        return NextResponse.json(
+          {
+            error: `العميل مؤرشف بالفعل، ومش ممكن يتمسح نهائيًا لأنه لسه مرتبط بـ${usage.details.map((d) => `${d.label} ${d.count}`).join("، ")}. اقفل الارتباطات الأول أو استرجعه لو محتاجه.`,
+            code: "CUSTOMER_ARCHIVED_HAS_LINKS",
+            usage: usage.details,
+          },
+          { status: 409 },
+        );
+      }
       const archived = await prisma.customer.update({
         where: { id },
         data: { isActive: false },
