@@ -71,6 +71,8 @@ interface TreasuryItem {
   isActive: boolean;
   company?: { id: string; name: string; nameAr: string | null } | null;
   _count?: { transactions: number };
+  /** Vouchers that still move money (not cancelled, not deleted). */
+  activeTransactionsCount?: number;
 }
 
 interface TreasuryTxItem {
@@ -974,21 +976,12 @@ export default function TreasuryPage() {
   };
 
   const handleDeleteTreasury = async (tr: TreasuryItem) => {
-    const txCount = tr._count?.transactions ?? 0;
-    // The server refuses to delete a treasury that still has live vouchers, so
-    // the dialog must not promise to delete it "with its movements": that asked
-    // for something the system never does, and the refusal arrived as a toast
-    // that was easy to miss.
-    if (txCount > 0) {
-      await confirmAction({
-        title: t("ui.theTreasuryHasMovementsIt"),
-        message: t("ui.theTreasuryP1HasP2", { p1: tr.name, p2: txCount }),
-        confirmLabel: t("ui.got"),
-        cancelLabel: t("ui.got"),
-      });
-      return;
-    }
-
+    // The screen used to refuse here, from a count that included cancelled and
+    // deleted vouchers — so an empty treasury could never be removed, no request
+    // was even sent, and the refusal named a different treasury (the default
+    // one) with its own count. The server owns this decision: it counts the
+    // vouchers that still move money, names the treasury being deleted, and
+    // answers with the reason. The screen only asks first.
     const confirmed = await confirmAction({
       title: t("ui.deleteTheTreasury"),
       message: t("ui.areYouSureYouWant_9", { p1: tr.name }),

@@ -111,7 +111,7 @@ async function DELETE__raw(
       treasury: deactivated,
       code: "TREASURY_DEACTIVATED",
       usage: [{ key: "transactions", label: "حركات خزينة سارية", count: existing._count.transactions }],
-      message: `تم تعطيل الخزينة بدل حذفها لأنها تحتوي على ${existing._count.transactions} حركة خزينة سارية. لن تظهر في القوائم، وبياناتها باقية. لحذفها نهائياً احذف حركاتها أو اعكسها أولاً.`,
+      message: `تم تعطيل الخزينة «${existing.name}» بدل حذفها لأنها تحتوي على ${existing._count.transactions} حركة خزينة سارية. لن تظهر في القوائم، وبياناتها باقية. لحذفها نهائياً احذف حركاتها أو اعكسها أولاً.`,
     });
   }
 
@@ -124,7 +124,7 @@ async function DELETE__raw(
   if (existing._count.transactions > 0) {
     return NextResponse.json(
       {
-        error: `لا يمكن حذف الخزينة نهائياً وفيها ${existing._count.transactions} حركة سارية. اعكس الحركات أو احذفها أولاً، وبعدها احذف الخزينة.`,
+        error: `لا يمكن حذف الخزينة «${existing.name}» نهائياً وفيها ${existing._count.transactions} حركة سارية. اعكس الحركات أو احذفها أولاً، وبعدها احذف الخزينة.`,
         code: "TREASURY_HAS_LIVE_VOUCHERS",
         usage: [{ key: "transactions", label: "حركات خزينة سارية", count: existing._count.transactions }],
       },

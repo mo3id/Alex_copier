@@ -63,7 +63,27 @@ async function GET__raw(request: Request) {
     orderBy: [{ isDefault: "desc" }, { companyId: "asc" }, { createdAt: "asc" }],
   });
 
-  return NextResponse.json(treasuries);
+  // `_count.transactions` counts every voucher ever, cancelled and deleted
+  // included, and a screen that refuses a delete on that number can never remove
+  // an empty treasury. The live count travels with each treasury so no caller
+  // has to guess which number means "still moves money".
+  const liveCounts = await prisma.treasuryTransaction.groupBy({
+    by: ["treasuryId"],
+    where: {
+      treasuryId: { in: treasuries.map((treasury) => treasury.id) },
+      isDeleted: false,
+      status: { not: "CANCELLED" },
+    },
+    _count: { _all: true },
+  });
+  const liveByTreasury = new Map(liveCounts.map((row) => [row.treasuryId, row._count._all]));
+
+  return NextResponse.json(
+    treasuries.map((treasury) => ({
+      ...treasury,
+      activeTransactionsCount: liveByTreasury.get(treasury.id) ?? 0,
+    })),
+  );
 }
 
 async function POST__raw(request: Request) {

@@ -45,7 +45,7 @@ const mocks = vi.hoisted(() => {
       auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
       // The vouchers a delete would take with it: empty unless a test says
       // otherwise, so no test writes a change-log row by accident.
-      treasuryTransaction: { findMany: vi.fn(async () => []) },
+      treasuryTransaction: { findMany: vi.fn(async () => []), groupBy: vi.fn(async () => []) },
       $transaction: vi.fn(),
     },
     tx,
@@ -228,6 +228,31 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
     // The log is written before the treasury goes, not after.
     expect(mocks.prisma.auditLog.create.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.prisma.treasury.delete.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("tells the screen how many vouchers still move money, not how many ever existed", async () => {
+    // `_count.transactions` counts cancelled and deleted vouchers too, and a
+    // screen that refused a delete on that number could never remove an empty
+    // treasury — it showed «فيها 17 حركة سارية» for a treasury with 0 balance and
+    // no visible voucher.
+    mocks.requirePageAccess.mockResolvedValue(gmUser);
+    mocks.prisma.treasury.findMany.mockResolvedValue([
+      { id: "tr-1", name: "خزينة فارغة", companyId: "company1", _count: { transactions: 9 } },
+      { id: "tr-2", name: "خزينة فيها حركة", companyId: "company1", _count: { transactions: 3 } },
+    ]);
+    mocks.prisma.treasuryTransaction.groupBy.mockResolvedValue([{ treasuryId: "tr-2", _count: { _all: 1 } }]);
+
+    const res = await getTreasuries(new Request("http://localhost/api/treasury?includeInactive=true"));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Array<{ id: string; activeTransactionsCount: number }>;
+    expect(body.find((row) => row.id === "tr-1")?.activeTransactionsCount).toBe(0);
+    expect(body.find((row) => row.id === "tr-2")?.activeTransactionsCount).toBe(1);
+    // The count only looks at vouchers that still move money.
+    expect(mocks.prisma.treasuryTransaction.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ isDeleted: false, status: { not: "CANCELLED" } }),
+      }),
     );
   });
 
