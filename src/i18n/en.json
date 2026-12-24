@@ -4533,7 +4533,9 @@
     "ui.theStockItMovedIsPutBack": "The stock it moved is put back: {p1} × {p2}",
     "ui.theTreasuryAmountItPaidIsPutBack": "The treasury movement is put back: {p1} EGP",
     "ui.theBalanceOfP1IsPutBack": "The balance of {p1} is put back",
-    "ui.itIsStillWaitingForApprovalSoNothingMoved": "It is still waiting for approval: no stock or cash moved, so nothing is reversed"
+    "ui.itIsStillWaitingForApprovalSoNothingMoved": "It is still waiting for approval: no stock or cash moved, so nothing is reversed",
+    "ui.theSaleInvoiceIsDeleted": "The sale invoice is deleted permanently",
+    "ui.nothingWasCollectedSoNoCashIsReversed": "Nothing was collected on it, so no cash leaves the treasury"
   },
   "guides": {
     "contentsNav": "Guides contents",

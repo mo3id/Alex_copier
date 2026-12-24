@@ -709,6 +709,11 @@ async function DELETE__raw(
 
     const { id } = await params;
     const body = await request.json().catch(() => ({}));
+    // The dialog asks why; the reason is kept with the record it deletes.
+    const deleteReason =
+      typeof (body as { reason?: unknown } | null)?.reason === "string"
+        ? String((body as { reason?: string }).reason).trim().slice(0, 500)
+        : "";
     if (await isInterCompanyOrder(prisma, id)) return interCompanyGuardResponse();
 
     const existing = await prisma.salesOrder.findUnique({
@@ -985,7 +990,12 @@ async function DELETE__raw(
 
       // The delete is logged inside the transaction, before the row goes, with
       // the whole order as it was.
-      await recordAudit(tx, { entity: "SalesOrder", entityId: id, action: "DELETE", before: existing });
+      await recordAudit(tx, {
+        entity: "SalesOrder",
+        entityId: id,
+        action: "DELETE",
+        before: { ...existing, deleteReason: deleteReason || null },
+      });
 
       // Delete the order (cascades to items, installments via Prisma)
       await tx.salesOrder.delete({ where: { id } });

@@ -35,6 +35,7 @@ import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage, fill, noAnswerMessage } from "@/lib/api-client";
 import FormModal from "@/components/FormModal";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import ContractTypeChooser from "@/components/ContractTypeChooser";
 import ProductFormModal from "@/components/ProductFormModal";
 import SelectWithAdd from "@/components/SelectWithAdd";
@@ -1039,6 +1040,10 @@ export default function SalesPage() {
    * matter — requested, available, and the balance that results — so the
    * decision is informed rather than a bare OK.
    */
+  const [deleteTarget, setDeleteTarget] = useState<SalesOrder | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const confirmNegativeStock = async (data: unknown) => {
     const shortfalls = (data as { shortfalls?: StockShortfallView[] } | null)?.shortfalls;
     if (!Array.isArray(shortfalls) || shortfalls.length === 0) return false;
@@ -1356,7 +1361,16 @@ export default function SalesPage() {
     reportAcceptedDeficit(data);
   };
 
-  const handleDelete = async (order: SalesOrder) => {
+  // The dialog names the invoice, its lines, the stock that comes back, the
+  // receipts that are reversed and the cash that leaves the treasury — and asks
+  // why. «سيتم الحذف» alone leaves the accountant guessing about the money.
+  const handleDelete = (order: SalesOrder) => {
+    setDeleteTarget(order);
+  };
+
+  const deleteOrder = async (reason: string) => {
+    const order = deleteTarget;
+    if (!order) return;
     const id = order.id;
     const ref = salesOrderReference(order);
     const customerName = order.customer?.name ?? "";
@@ -1365,43 +1379,27 @@ export default function SalesPage() {
     // the receipts, the treasury, the stock and the entry together. Sending the
     // user to reverse the receipt first was a two-step delete that ended in a
     // silent 409.
-    const collected = Number(order.paidAmount ?? 0);
-    const hasCollections = order.paymentMethod !== "CASH" && collected > 0.005;
-    const collectionsLine = hasCollections
-      ? (dir === "rtl"
-          ? `\nعلى الفاتورة تحصيل ${formatNumberAr(collected)} ج.م. — هنعكس سندات القبض ونرجّع المبلغ من الخزينة في نفس الخطوة.`
-          : `\nIt has ${formatNumberAr(collected)} EGP collected on it; the receipts will be reversed and the cash taken back out of the treasury in the same step.`)
-      : "";
-    // The amount going back out of the treasury is named before the confirm, on
-    // the internal sale too: the accountant is approving a cash movement.
-    const deleteMessage = order.isIntercompany
-      ? (dir === "rtl"
-          ? `${t("ui.invoiceP1P2TheReceived", { p1: ref, p2: customerName ? t("ui.forTheCustomerP1", { p1: customerName }) : "" })}${collectionsLine}`
-          : `${t("ui.invoiceP1P2TheReceived", { p1: ref, p2: customerName ? t("ui.forTheCustomerP1", { p1: customerName }) : "" })}${collectionsLine}`
-          )
-      : (dir === "rtl"
-          ? `${t("ui.invoiceP1P2WillBe", { p1: ref, p2: customerName ? t("ui.forTheCustomerP1", { p1: customerName }) : "" })}${collectionsLine}`
-          : `Sale ${ref}${customerName ? ` for customer "${customerName}"` : ""} will be deleted. Stock will be restored, the treasury receipt reversed, and the customer balance updated.${collectionsLine}`);
-    if (!(await confirmAction({
-      title: dir === "rtl" ? t("ui.confirmDeletingSalesInvoiceP1", { p1: ref }) : `Confirm deletion of sale ${ref}`,
-      message: deleteMessage,
-    }))) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
     let res: Response;
     let data: { code?: string; error?: string } | null = null;
     try {
       res = await fetch(order.isIntercompany ? `/api/sales/intercompany/${id}` : `/api/sales/${id}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmReverseCollections: true }),
+        body: JSON.stringify({ confirmReverseCollections: true, reason }),
       });
       data = await res.json().catch(() => null);
     } catch {
       // No answer at all: the invoice was not deleted, and saying nothing left
       // the accountant clicking a button that quietly did nothing.
-      toastError(noAnswerMessage(t("ui.confirmDeletingSalesInvoiceP1", { p1: ref }), t));
+      setDeleteError(noAnswerMessage(t("ui.confirmDeletingSalesInvoiceP1", { p1: ref }), t));
+      setDeleteBusy(false);
       return;
     }
-    if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
+    if (!res.ok) { setDeleteError(apiErrorMessage(data, t)); setDeleteBusy(false); return; }
+    setDeleteTarget(null);
+    setDeleteBusy(false);
     setOrders((prev) => prev.filter((o) => o.id !== id));
     setViewingOrder((prev) => (prev?.id === id ? null : prev));
     setPriceHistory({});
@@ -2381,6 +2379,45 @@ export default function SalesPage() {
           </div>
         </form>
       </FormModal>
+
+      <GuardedDeleteDialog
+        open={Boolean(deleteTarget)}
+        title={t("common.delete")}
+        subject={
+          deleteTarget
+            ? `${salesOrderReference(deleteTarget)} · ${formatNumberAr(Number(deleteTarget.total ?? 0))} ج.م${
+                deleteTarget.customer?.name ? ` · ${deleteTarget.customer.name}` : ""
+              }`
+            : undefined
+        }
+        consequences={
+          deleteTarget
+            ? [
+                t("ui.theSaleInvoiceIsDeleted"),
+                ...deleteTarget.items.map((line) =>
+                  t("ui.theStockItMovedIsPutBack", {
+                    p1: line.product?.name ?? "—",
+                    p2: formatNumberAr(Number(line.quantity ?? 0)),
+                  }),
+                ),
+                Number(deleteTarget.paidAmount ?? 0) > 0.005 && deleteTarget.paymentMethod !== "CASH"
+                  ? t("ui.theTreasuryAmountItPaidIsPutBack", {
+                      p1: formatNumberAr(Number(deleteTarget.paidAmount)),
+                    })
+                  : t("ui.nothingWasCollectedSoNoCashIsReversed"),
+                t("ui.theBalanceOfP1IsPutBack", { p1: deleteTarget.customer?.name ?? "—" }),
+              ]
+            : []
+        }
+        busy={deleteBusy}
+        error={deleteError}
+        onCancel={() => {
+          if (deleteBusy) return;
+          setDeleteTarget(null);
+          setDeleteError(null);
+        }}
+        onConfirm={(reason) => void deleteOrder(reason)}
+      />
 
       {viewingOrder && (
         <FormModal open={!!viewingOrder} onClose={() => setViewingOrder(null)} title={viewingOrder ? t("ui.salesInvoiceDetailsP1", { p1: salesOrderReference(viewingOrder) }) : t("ui.salesInvoiceDetails")} wide>
