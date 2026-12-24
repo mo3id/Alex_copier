@@ -1,5 +1,6 @@
 "use client";
 
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { useEffect, useState, useCallback, useRef } from "react";
@@ -78,6 +79,12 @@ export default function SettlementsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  // The window that says what this settlement will move, before it moves it.
+  const [impactPreview, setImpactPreview] = useState<ImpactPreview | null>(null);
+  const [impactError, setImpactError] = useState<string | null>(null);
+  const [impactLoading, setImpactLoading] = useState(false);
+  const [impactBusy, setImpactBusy] = useState(false);
+  const pendingPayload = useRef<Record<string, unknown> | null>(null);
   /** The id this save attempt sends, reused until the settlement is saved. */
   const saveRequestId = useRef<string>("");
   // A settlement moves real cash, so it names the box the money is in.
@@ -149,21 +156,62 @@ export default function SettlementsPage() {
 
   useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const buildPayload = () => ({
+    ...form,
+    amount: parseFloat(form.amount) || 0,
+    customerId: form.customerId || undefined,
+    engineerId: form.engineerId || undefined,
+    collectedBy: "",
+    // One id per save attempt: a double click records one settlement, not two.
+    clientRequestId: saveRequestId.current || (saveRequestId.current = newClientRequestId("set")),
+  });
+
+  // Nothing is saved before the window has shown what it will move: the preview
+  // runs the same settlement and rolls it back.
+  const openImpact = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (impactBusy) return;
+    const payload = buildPayload();
+    pendingPayload.current = payload;
+    setImpactPreview(null);
+    setImpactError(null);
+    setImpactLoading(true);
+    try {
+      const res = await fetch("/api/settlements/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setImpactError(apiErrorMessage(data, t));
+        return;
+      }
+      setImpactPreview(data as ImpactPreview);
+    } catch {
+      setImpactError(t("common.error"));
+    } finally {
+      setImpactLoading(false);
+    }
+  };
+
+  const handleCreate = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setSaving(true);
+    setImpactBusy(true);
     try {
       const res = await fetch("/api/settlements", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, amount: parseFloat(form.amount) || 0, customerId: form.customerId || undefined, engineerId: form.engineerId || undefined, collectedBy: "",
-          // One id per save attempt: a double click records one settlement, not two.
-          clientRequestId: saveRequestId.current || (saveRequestId.current = newClientRequestId("set")) }),
+        body: JSON.stringify(pendingPayload.current ?? buildPayload()),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
       setForm({ companyId: "", customerId: "", engineerId: "", amount: "", paymentMethod: "CASH", reason: "", direction: "ADDITION", treasuryId: "" });
       setShowForm(false);
       saveRequestId.current = "";
+      pendingPayload.current = null;
+      setImpactPreview(null);
+      setImpactError(null);
       await refresh({ force: true });
       notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
       const savedNumber = data?.settlementNumber || "";
@@ -176,6 +224,7 @@ export default function SettlementsPage() {
       toastError(t("common.error"));
     } finally {
       setSaving(false);
+      setImpactBusy(false);
     }
   };
 
@@ -434,7 +483,7 @@ export default function SettlementsPage() {
       </div>
 
       <FormModal open={showForm} onClose={() => setShowForm(false)} title={t("settlements.newSettlement")} wide>
-        <form noValidate onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <form noValidate onSubmit={openImpact} className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">{t("common.company")}</label>
             <select
@@ -789,6 +838,21 @@ export default function SettlementsPage() {
           </div>
         )}
       </FormModal>
+
+      <ImpactPreviewDialog
+        open={impactLoading || Boolean(impactPreview) || Boolean(impactError)}
+        preview={impactPreview}
+        loading={impactLoading}
+        busy={impactBusy}
+        error={impactError}
+        onCancel={() => {
+          if (impactBusy) return;
+          pendingPayload.current = null;
+          setImpactPreview(null);
+          setImpactError(null);
+        }}
+        onConfirm={() => void handleCreate()}
+      />
     </div>
   );
 }

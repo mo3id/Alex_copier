@@ -2,15 +2,14 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { parseDayStart, parseDayEnd } from "@/lib/date-input";
-import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
+import { claimAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifySettlementPendingVerification } from "@/lib/notifications";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 import { traceError } from "@/lib/prisma-errors";
-import { nextDocumentNumber } from "@/lib/document-number";
-import { postTreasuryTransaction, ensureDefaultTreasury } from "@/lib/treasury";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
-import { postJournalEntry, AccountingError, resolveAccountId } from "@/lib/accounting/journal";
+import { createSettlementInTx } from "@/lib/settlements/create-settlement";
+import { AccountingError } from "@/lib/accounting/journal";
 
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
@@ -143,10 +142,9 @@ async function POST__raw(request: Request) {
     // counted is the settlement difference, and that is what the entry carries.
     claimAudit("Settlement");
 
-    const settlement = await auditTransaction(async (tx) => {
-      const settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT");
-      const created = await tx.settlement.create({
-        data: {
+    const settlement = await auditTransaction(
+      (tx) =>
+        createSettlementInTx(tx, {
           companyId: body.companyId,
           clientRequestId: idempotentKey ? idempotentKey.clientRequestId : null,
           customerId: body.customerId || null,
@@ -155,106 +153,15 @@ async function POST__raw(request: Request) {
           paymentMethod,
           reason: body.reason,
           direction,
-          status: "VERIFIED",
           collectedBy,
           verifiedBy: actor.id,
-          settlementNumber,
-        },
-        include: {
-          company: true,
-          customer: true,
-          engineer: true,
-          collector: true,
-        },
-      });
+          treasuryId: typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null,
+          settlementDate: body.settlementDate ? String(body.settlementDate) : null,
+          overdraft: readOverdraftConfirmation(body),
+        }),
+      { timeout: 30_000, maxWait: 15_000 },
+    );
 
-      const treasuryId = typeof body.treasuryId === "string" && body.treasuryId
-        ? body.treasuryId
-        : (await ensureDefaultTreasury(tx, body.companyId)).id;
-
-      await postTreasuryTransaction(tx, {
-        accounting: "skip",
-        companyId: body.companyId,
-        treasuryId,
-        direction: direction === "SUBTRACTION" ? "OUT" : "IN",
-        voucherType: direction === "SUBTRACTION" ? "PAYMENT" : "RECEIPT",
-        amount,
-        transactionDate: body.settlementDate ? new Date(String(body.settlementDate)) : new Date(),
-        description: `تسوية ${settlementNumber} — ${String(body.reason)}`,
-        partyType: "SETTLEMENT",
-        settlementId: created.id,
-        createdBy: actor.id,
-        skipSideEffects: true,
-        ...readOverdraftConfirmation(body),
-      });
-
-      // Dr فروق التسويات النقدية / Cr الصندوق when money is short, the other
-      // way round when it is over.
-      const [differenceAccount, cashAccount] = await Promise.all([
-        tx.account.findFirst({ where: { companyId: body.companyId, code: "5900" }, select: { id: true } }),
-        tx.account.findFirst({ where: { companyId: body.companyId, code: "1001" }, select: { id: true } }),
-      ]);
-      if (!differenceAccount || !cashAccount) {
-        throw new AccountingError(
-          `مش هنقدر نسجل التسوية في الدفاتر لأن دليل الحسابات ناقص (${!differenceAccount ? "5900 فروق التسويات النقدية" : "1001 الصندوق"}). ضيف الحساب وبعدها سجّل التسوية تاني.`,
-          "CHART_OF_ACCOUNTS_INCOMPLETE",
-          409,
-        );
-      }
-      const short = direction === "SUBTRACTION";
-      // Money collected from a named customer settles their receivable, so the
-      // entry credits the receivable, not the cash-difference account. Booking
-      // the whole amount as a difference both invented a 5900 balance and left
-      // the receivable untouched while the customer's card went down.
-      const receivableId = created.customerId
-        ? await resolveAccountId(tx as never, body.companyId, "CUSTOMER_RECEIVABLE")
-        : null;
-      const counterAccountId = receivableId ?? differenceAccount.id;
-      await postJournalEntry(tx, {
-        companyId: body.companyId,
-        date: body.settlementDate ? new Date(String(body.settlementDate)) : new Date(),
-        description: `تسوية نقدية ${settlementNumber} — ${String(body.reason)}`,
-        referenceType: "SETTLEMENT",
-        referenceId: created.id,
-        lines: short
-          ? [
-              { accountId: counterAccountId, debit: amount },
-              { accountId: cashAccount.id, credit: amount },
-            ]
-          : [
-              { accountId: cashAccount.id, debit: amount },
-              { accountId: counterAccountId, credit: amount },
-            ],
-      });
-
-      // A settlement created here is verified on the spot, so the customer side
-      // has to move with it — the same way it does when an «أولي» settlement is
-      // verified later. Without this, verifying moved the money and un-verifying
-      // moved the customer, so cancelling pushed their debt up by the full
-      // amount for money that had never been taken off it.
-      if (created.customerId) {
-        const effect = direction === "SUBTRACTION" ? amount : -amount;
-        await tx.customer.update({
-          where: { id: created.customerId },
-          data: { remainingDebt: { increment: effect } },
-        });
-        await tx.customerLedger.upsert({
-          where: { customerId_companyId: { customerId: created.customerId, companyId: body.companyId } },
-          update: { balance: { increment: effect } },
-          create: { customerId: created.customerId, companyId: body.companyId, balance: effect },
-        });
-      }
-
-      const after = await tx.settlement.update({
-        where: { id: created.id },
-        data: { treasuryId },
-        include: { company: true, customer: true, engineer: true, collector: true },
-      });
-
-      await recordAudit(tx, { entity: "Settlement", entityId: created.id, action: "CREATE", after });
-
-      return after;
-    }, { timeout: 30_000, maxWait: 15_000 });
 
     // Business event: finance must review every new field collection.
     void notifySettlementPendingVerification({
