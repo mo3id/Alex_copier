@@ -48,6 +48,10 @@ const mocks = vi.hoisted(() => {
       delete: vi.fn(),
     },
     warehouseInventory: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn(), upsert: vi.fn(), create: vi.fn() },
+    // The preview reads the boxes and the trade-in devices the save wrote, so a
+    // cash sale and a device coming in are described too.
+    treasury: { findMany: vi.fn(async () => [{ id: "box1", name: "خزينة", currentBalance: 0 }]) },
+    tradeInItem: { findMany: vi.fn(async () => []) },
     stockMovement: { create: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn(async () => []) },
     salesOrderItem: { create: vi.fn(), deleteMany: vi.fn() },
     customerLedger: { upsert: vi.fn() },

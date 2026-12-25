@@ -1,5 +1,6 @@
 import { previewInRollback } from "@/lib/preview";
 import { formatNumberAr } from "@/lib/format-number";
+import { buildSalesImpact, type SalesImpactSnapshot } from "@/lib/sales-impact";
 import type { PrismaTx } from "@/lib/treasury";
 import type { ImpactPreview } from "@/components/ImpactPreviewDialog";
 import { errorResponse, withApiErrors, authFailure } from "@/lib/api-errors";
@@ -266,12 +267,6 @@ const SALE_ORDER_INCLUDE = {
   installments: true,
 } as const;
 
-type SalesImpactSnapshot = {
-  customerName: string;
-  customerDebt: number;
-  stock: Map<string, { name: string; quantity: number }>;
-};
-
 async function salesImpactSnapshot(
   tx: PrismaTx,
   args: { companyId: string; items: { productId: string; quantity: number }[]; customerId: string | null },
@@ -291,64 +286,22 @@ async function salesImpactSnapshot(
     for (const row of rows) onHand.set(row.productId, (onHand.get(row.productId) ?? 0) + Number(row.quantity ?? 0));
     for (const product of products) stock.set(product.id, { name: product.name, quantity: onHand.get(product.id) ?? 0 });
   }
+  const treasuries = new Map<string, { name: string; balance: number }>();
+  if (args.companyId) {
+    const boxes = await tx.treasury.findMany({
+      where: { companyId: args.companyId },
+      select: { id: true, name: true, currentBalance: true },
+    });
+    for (const box of boxes) treasuries.set(box.id, { name: box.name, balance: Number(box.currentBalance ?? 0) });
+  }
   return {
     customerName: customer?.name ?? "",
     customerDebt: Number(customer?.remainingDebt ?? 0),
     stock,
+    treasuries,
   };
 }
 
-function buildSalesImpact(
-  result: {
-    order: { invoiceNumber?: string | null; total?: number | null; paidAmount?: number | null } | null;
-    before: SalesImpactSnapshot;
-    after: SalesImpactSnapshot;
-  },
-  items: { productId: string; quantity: number }[],
-): ImpactPreview {
-  const round = (value: number) => Math.round(Number(value ?? 0) * 100) / 100;
-  const order = result.order ?? {};
-  const effects: ImpactPreview["effects"] = [];
-  if (result.before.customerName) {
-    effects.push({
-      label: `مديونية العميل ${result.before.customerName}`,
-      before: round(result.before.customerDebt),
-      after: round(result.after.customerDebt),
-    });
-  }
-  for (const [productId, beforeRow] of result.before.stock) {
-    const afterRow = result.after.stock.get(productId) ?? beforeRow;
-    effects.push({
-      label: `مخزون ${beforeRow.name}`,
-      before: round(beforeRow.quantity),
-      after: round(afterRow.quantity),
-    });
-  }
-  const warnings: string[] = [];
-  for (const [productId, afterRow] of result.after.stock) {
-    if (afterRow.quantity < 0) {
-      const line = items.find((item) => item.productId === productId);
-      warnings.push(
-        `مخزون ${afterRow.name} هيبقى سالب (${formatNumberAr(round(afterRow.quantity))}) بعد بيع ${formatNumberAr(line?.quantity ?? 0)}.`,
-      );
-    }
-  }
-  const total = round(Number(order.total ?? 0));
-  const paid = round(Number(order.paidAmount ?? 0));
-  return {
-    kind: "فاتورة بيع",
-    reference: order.invoiceNumber ?? null,
-    party: result.before.customerName ? { label: "العميل", name: result.before.customerName } : null,
-    amounts: [
-      { label: "الإجمالي", value: total, emphasis: true },
-      { label: "المدفوع", value: paid },
-      { label: "المتبقي", value: round(total - paid) },
-    ],
-    effects,
-    journal: null,
-    warnings,
-  };
-}
 
 /**
  * Is this request the preview, or a save?
@@ -887,7 +840,19 @@ async function POST__raw(request: Request) {
       const impact = await previewInRollback(async (tx) => {
         const before = await salesImpactSnapshot(tx, { companyId, items, customerId: raw.customerId ?? null });
         const order = await runCreate(tx);
-        const after = await salesImpactSnapshot(tx, { companyId, items, customerId: raw.customerId ?? null });
+        // The trade-in devices the save just wrote are products too: their rows
+        // exist only after the create, so they are read from it and added to the
+        // "after" snapshot. Without them the preview never showed the device
+        // coming into the warehouse.
+        const tradeInRows = order?.id
+          ? await tx.tradeInItem.findMany({ where: { salesOrderId: order.id }, select: { productId: true } })
+          : [];
+        const tradeInIds = [...new Set(tradeInRows.map((row) => row.productId).filter(Boolean))];
+        const after = await salesImpactSnapshot(tx, {
+          companyId,
+          items: [...items, ...tradeInIds.map((productId) => ({ productId, quantity: 0 }))],
+          customerId: raw.customerId ?? null,
+        });
         return { order, before, after };
       });
       return NextResponse.json(buildSalesImpact(impact, items));
