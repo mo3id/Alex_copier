@@ -923,6 +923,16 @@ export async function postTreasuryTransaction(
       } else if (input.voucherType === "PAYMENT" && partyType === "EXPENSE") {
         let categoryName = input.expenseCategoryName?.trim() || "مصروفات خزينة";
         let resolvedCategoryId: string | null = null;
+        if (!input.expenseCategoryId && input.expenseCategoryName?.trim()) {
+          // A voucher that named its category by text left the expense with no
+          // category id, so the expenses report — which groups by id — showed it
+          // as uncategorised even though the office had chosen a category.
+          const byName = await tx.expenseCategory.findFirst({
+            where: { companyId: input.companyId, name: input.expenseCategoryName.trim() },
+            select: { id: true },
+          });
+          if (byName) resolvedCategoryId = byName.id;
+        }
         if (input.expenseCategoryId) {
           const cat = await tx.expenseCategory.findUnique({
             where: { id: input.expenseCategoryId },
