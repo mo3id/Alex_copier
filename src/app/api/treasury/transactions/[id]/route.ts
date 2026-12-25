@@ -13,6 +13,66 @@ import {
   writeTreasuryAudit,
 } from "@/lib/treasury";
 
+
+/**
+ * A receipt that carries a customer's collection is half of one fact.
+ *
+ * The payment owns the voucher: deleting the voucher alone took the cash out of
+ * the treasury and its entry out of the ledger while the party's balance kept
+ * the collection — or, in the other order, put the money back on a card whose
+ * movement was already gone. Both directions leave a balance nothing can prove.
+ * The refusal is the same in the edit and the delete path, and it says where the
+ * payment is really undone.
+ */
+function voucherCarriesPayment(existing: { customerPaymentId?: string | null; supplierPaymentId?: string | null }) {
+  if (!existing.customerPaymentId && !existing.supplierPaymentId) return null;
+  const party = existing.customerPaymentId ? "عميل" : "مورد";
+  return {
+    error: `السند ده مربوط بدفعة ${party}. احذف الدفعة من كشف حساب ال${party} — الحذف من هناك بيشيل السند والقيد ورصيد ال${party} مع بعض، ولو حذفت السند من هنا لوحده الرصيد هيفضل معلّق بلا حركة.`,
+    code: "VOUCHER_HAS_PAYMENT",
+  };
+}
+
+/**
+ * A voucher whose party has been archived.
+ *
+ * Deleting the voucher hands the amount back to the party's balance. When that
+ * party is archived the money lands on a row no list shows, which is exactly how
+ * a deleted customer was left carrying a balance the screens could not reach.
+ * The archive is reversible, so the answer is to bring the party back first.
+ */
+async function voucherPartyArchived(existing: {
+  customerId?: string | null;
+  supplierId?: string | null;
+  amount: number;
+}) {
+  if (existing.customerId) {
+    const customer = await prisma.customer.findUnique({
+      where: { id: existing.customerId },
+      select: { name: true, isActive: true },
+    });
+    if (customer && customer.isActive === false) {
+      return {
+        error: `السند ده على العميل «${customer.name}» وهو مؤرشف. حذف السند بيرجّع ${existing.amount.toFixed(2)} ج.م على رصيده، والصف مؤرشف ومش ظاهر في قايمة العملاء — رجّع العميل من فلتر «المؤرشفون» الأول، أو احذف الحركة من كشف حسابه.`,
+        code: "VOUCHER_PARTY_ARCHIVED",
+      };
+    }
+  }
+  if (existing.supplierId) {
+    const supplier = await prisma.supplier.findUnique({
+      where: { id: existing.supplierId },
+      select: { name: true, isActive: true },
+    });
+    if (supplier && supplier.isActive === false) {
+      return {
+        error: `السند ده على المورد «${supplier.name}» وهو مؤرشف. حذف السند بيرجّع ${existing.amount.toFixed(2)} ج.م على رصيده، والصف مؤرشف ومش ظاهر في قايمة الموردين — رجّع المورد من فلتر «المؤرشفون» الأول، أو احذف الحركة من كشف حسابه.`,
+        code: "VOUCHER_PARTY_ARCHIVED",
+      };
+    }
+  }
+  return null;
+}
+
 async function GET__raw(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -199,16 +259,8 @@ async function PATCH__raw(
     // customer's balance kept the collection: 400 came off the debt, the
     // voucher went, and the card was left with money no movement explained.
     // The payment owns the voucher, so the payment is where it is undone.
-    if (existing.customerPaymentId || existing.supplierPaymentId) {
-      const party = existing.customerPaymentId ? "عميل" : "مورد";
-      return NextResponse.json(
-        {
-          error: `السند ده مربوط بدفعة ${party}. احذف الدفعة من كشف حساب ال${party} — الحذف من هناك بيشيل السند والقيد ورصيد ال${party} مع بعض، ولو حذفت السند من هنا لوحده الرصيد هيفضل معلّق بلا حركة.`,
-          code: "VOUCHER_HAS_PAYMENT",
-        },
-        { status: 409 },
-      );
-    }
+    const carriesPayment = voucherCarriesPayment(existing);
+    if (carriesPayment) return NextResponse.json(carriesPayment, { status: 409 });
     if (!canActInTreasuryCompany(actor, existing.companyId)) {
       return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
     }
@@ -255,12 +307,23 @@ async function DELETE__raw(
         transactionDate: true,
         partyType: true,
         status: true,
+        customerId: true,
+        supplierId: true,
+        customerPaymentId: true,
+        supplierPaymentId: true,
       },
     });
     if (!existing) return NextResponse.json({ error: "الحركة غير موجودة", code: "NOT_FOUND" }, { status: 404 });
     if (!canActInTreasuryCompany(actor, existing.companyId)) {
       return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
     }
+    // The refusal belongs in the delete path itself: it was written into the
+    // edit path only, so the treasury screen deleted a voucher that carried a
+    // customer's payment and left the card with money no movement explained.
+    const carriesPayment = voucherCarriesPayment(existing);
+    if (carriesPayment) return NextResponse.json(carriesPayment, { status: 409 });
+    const archivedParty = await voucherPartyArchived(existing);
+    if (archivedParty) return NextResponse.json(archivedParty, { status: 409 });
     // Deleting a historical voucher can recompute the running balance on many
     // later rows. Give it the same budget as settlement unverify (also calls
     // softDeleteTreasuryTransaction). A timeout still rolls back the whole delete.
