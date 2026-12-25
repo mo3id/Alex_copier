@@ -66,6 +66,11 @@ export function currentAuditTx<T = unknown>(): T | null {
  * runs goes through the same transaction and disappears if it rolls back.
  */
 export async function withAuditTx<Tx, T>(tx: Tx, fn: () => Promise<T>): Promise<T> {
+  // Without a store the transaction went unregistered, and every log row written
+  // inside it fell back to the base client: a transaction that rolled back still
+  // left its audit row behind, so the log claimed a delete that never happened.
+  // A caller outside a request (a script, a cron) gets a store of its own here.
+  if (!storage.getStore()) storage.enterWith({});
   const store = storage.getStore();
   if (!store) return fn();
   const previous = store.tx;
