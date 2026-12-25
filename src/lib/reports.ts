@@ -4,6 +4,7 @@ import type { RequestStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { canViewCompanyReport, type CompanyScopedActor } from "@/lib/company-scope";
+export { reportDateRange } from "@/lib/report-period";
 
 /**
  * Shared handler for the per-report GET routes.
@@ -402,17 +403,23 @@ export interface ExpiringWarranty {
   isExpiringSoon: boolean;
 }
 
-export async function loadExpiringWarranties(withinDays = 60, companyId?: string | null): Promise<ExpiringWarranty[]> {
+export async function loadExpiringWarranties(
+  withinDays = 60,
+  companyId?: string | null,
+  /** A period the reader asked for; it narrows the "ends soon" window, never widens it. */
+  window?: { from?: Date; to?: Date },
+): Promise<ExpiringWarranty[]> {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() + withinDays);
   // The report answers "what ends soon", so it needs a floor as well as a
   // ceiling: with only `lte: cutoff` every warranty that expired years ago was
   // listed beside the ones about to lapse (measured: a warranty that ended 598
   // days earlier sat in the list with daysLeft -598 and isExpiringSoon false).
-  const from = startOfDay(new Date());
+  const from = window?.from ?? startOfDay(new Date());
+  const ceiling = window?.to && window.to < cutoff ? window.to : cutoff;
 
   const machines = await prisma.machine.findMany({
-    where: { warranty: { endDate: { gte: from, lte: cutoff } }, ...machineCompanyScope(companyId) },
+    where: { warranty: { endDate: { gte: from, lte: ceiling } }, ...machineCompanyScope(companyId) },
     select: {
       id: true,
       serialNumber: true,
@@ -446,9 +453,18 @@ export interface InvestorDistributionRow {
   distributions: Array<{ investor: string; monthlyProfit: number; amount: number }>;
 }
 
-export async function loadInvestorDistribution(companyId?: string | null): Promise<InvestorDistributionRow[]> {
+export async function loadInvestorDistribution(
+  companyId?: string | null,
+  /** The period the screen asked for, as Cairo days. */
+  window?: { from?: Date; to?: Date },
+): Promise<InvestorDistributionRow[]> {
   const cycles = await prisma.investorDistributionCycle.findMany({
-    ...(companyId ? { where: { companyId } } : {}),
+    where: {
+      ...(companyId ? { companyId } : {}),
+      ...(window?.from || window?.to
+        ? { cycleDate: { ...(window.from ? { gte: window.from } : {}), ...(window.to ? { lt: window.to } : {}) } }
+        : {}),
+    },
     select: {
       id: true,
       cycleDate: true,

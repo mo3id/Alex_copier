@@ -124,7 +124,14 @@ export default function ReportView<T>({
   // per mount. This matches the pattern on the other list pages.
   const fetchRows = async () => {
     try {
-      const query = companyId ? `?companyId=${encodeURIComponent(companyId)}` : "";
+      // The period goes to the server, not to a filter over rows already in the
+      // browser: a report that filtered locally answered "all periods" with a
+      // page of rows it happened to hold, and changing the dates sent nothing.
+      const params = new URLSearchParams();
+      if (companyId) params.set("companyId", companyId);
+      if (from) params.set("from", from);
+      if (to) params.set("to", to);
+      const query = params.toString() ? `?${params.toString()}` : "";
       const res = await fetch(`${endpoint}${query}`);
       if (!res.ok) {
         setRows([]);
@@ -156,7 +163,7 @@ export default function ReportView<T>({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchRows();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companyId]);
+  }, [companyId, from, to]);
 
   const hasDateFilter = Boolean(dateOf);
 
