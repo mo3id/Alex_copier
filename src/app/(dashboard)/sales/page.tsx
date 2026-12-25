@@ -1096,6 +1096,20 @@ export default function SalesPage() {
     }
   };
 
+  /** Puts the cursor in the field a row error is about, and marks it. */
+  const focusRowField = (index: number, field: "product" | "quantity" | "unitPrice") => {
+    requestAnimationFrame(() => {
+      const scope = document.querySelector<HTMLElement>(`[data-line="${index}"][data-field="${field}"]`);
+      if (!scope) return;
+      const control = scope.matches("input,select,textarea")
+        ? scope
+        : scope.querySelector<HTMLElement>("input,select,textarea,button");
+      if (!control) return;
+      control.setAttribute("aria-invalid", "true");
+      control.focus();
+    });
+  };
+
   const handleCreate = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setQtyErrors({});
@@ -1108,22 +1122,38 @@ export default function SalesPage() {
       const row = itemRows[index];
       if (!row.productId && !row.quantity.trim() && !row.unitPrice.trim() && !row.discount.trim()) continue;
       if (!row.quantity.trim()) {
-        setQtyErrors({ [index]: t("ui.theQuantityIsRequired") });
+        setQtyErrors({ [index]: `سطر ${index + 1}: «الكمية» مطلوبة — اكتب عدد أكبر من صفر.` });
+        focusRowField(index, "quantity");
         return;
       }
       const quantity = Number(row.quantity);
       if (!Number.isInteger(quantity) || quantity <= 0) {
-        setQtyErrors({ [index]: t("ui.theQuantityIsInvalid") });
+        setQtyErrors({ [index]: `سطر ${index + 1}: «الكمية» لازم تكون عدد صحيح أكبر من صفر.` });
+        focusRowField(index, "quantity");
         return;
       }
       const unitPrice = Number(row.unitPrice);
-      const valid =
-        Boolean(row.productId) &&
-        row.unitPrice.trim() !== "" &&
-        Number.isFinite(unitPrice) &&
-        unitPrice >= 0;
-      if (!valid) {
-        setRowErrors({ [index]: `${t("sales.incompleteRow")} ${index + 1}` });
+      // The refusal names the field that is missing, not the row number alone:
+      // «سطر غير مكتمل — راجع البيانات 1» left the reader guessing which of six
+      // controls was empty. Each branch says the field, marks it and focuses it.
+      if (!row.productId) {
+        setRowErrors({ [index]: `سطر ${index + 1}: «الصنف» مطلوب — اختر الصنف من القائمة.` });
+        focusRowField(index, "product");
+        return;
+      }
+      if (row.unitPrice.trim() === "") {
+        setRowErrors({ [index]: `سطر ${index + 1}: «سعر الوحدة» مطلوب — اكتب السعر أو اختر فئة سعر.` });
+        focusRowField(index, "unitPrice");
+        return;
+      }
+      if (!Number.isFinite(unitPrice)) {
+        setRowErrors({ [index]: `سطر ${index + 1}: «سعر الوحدة» مش رقم — اكتب رقم بدون حروف أو فواصل.` });
+        focusRowField(index, "unitPrice");
+        return;
+      }
+      if (unitPrice < 0) {
+        setRowErrors({ [index]: `سطر ${index + 1}: «سعر الوحدة» مايصحّش يكون بالسالب — أقل قيمة 0.` });
+        focusRowField(index, "unitPrice");
         return;
       }
       completeRows.push(row);
@@ -2000,7 +2030,7 @@ export default function SalesPage() {
                 <div key={row.rowId} data-sales-item-row={index}>
                   <div className="rounded-lg border border-gray-200 bg-white p-4">
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(260px,2.2fr)_1fr_1fr_1fr_1fr_1fr_auto]">
-                      <div>
+                      <div data-line={index} data-field="product">
                         <SelectWithAdd
                           label={t("sales.product")}
                           value={row.productId}
@@ -2012,7 +2042,17 @@ export default function SalesPage() {
                               const nextType = picked.productType === "SPARE_PART" ? "SPARE_PART_SALE" : "MACHINE_SALE";
                               if (nextType !== form.orderType) setForm((prev) => ({ ...prev, orderType: nextType }));
                             }
-                            updateItemRow(index, { productId: v, priceTier: row.priceTier || "newCustomer" });
+                            // The line's price is the tier's price the moment the
+                            // product is chosen. It used to stay empty while the
+                            // screen showed the tier price, so a line that looked
+                            // filled was rejected as «سطر غير مكتمل».
+                            const tier = row.priceTier || "newCustomer";
+                            const price = picked ? getProductTierPrice(picked, tier === "custom" ? "newCustomer" : tier) : 0;
+                            updateItemRow(index, {
+                              productId: v,
+                              priceTier: tier,
+                              ...(tier === "custom" ? {} : { unitPrice: v ? String(price) : "" }),
+                            });
                           }}
                           options={rowProductOptions}
                           placeholder={form.companyId ? t("purchases.selectProduct") : t("sales.selectCompanyFirstShort")}
@@ -2099,18 +2139,25 @@ export default function SalesPage() {
                       </div>
                       <div>
                         <label htmlFor="priceTier" className="mb-1.5 block text-sm font-medium text-slate-700">{t("ui.priceTier")}</label>
-                        <select id="priceTier" aria-label={t("ui.priceTier")} value={row.priceTier} onChange={(e) => updateItemRow(index, { priceTier: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="legacyCustomer">{t("ui.existingCustomer")}</option><option value="newCustomer">{t("ui.newCustomer")}</option><option value="jumlaMachines">{t("ui.jumlaMachinesCo")}</option><option value="jumlaParts">{t("ui.jumlaSparePartsCo")}</option><option value="sectori">{t("ui.sectoriCompany")}</option><option value="engineer">{t("ui.engineer")}</option><option value="custom">{t("ui.freePriceOptional")}</option></select>
+                        <select id="priceTier" aria-label={t("ui.priceTier")} value={row.priceTier} onChange={(e) => {
+                          const tier = e.target.value;
+                          const picked = row.productId ? products.find((product) => product.id === row.productId) : undefined;
+                          // Changing the tier changes the money: the line takes the
+                          // new tier's price instead of keeping the old number.
+                          const price = picked && tier !== "custom" ? getProductTierPrice(picked, tier) : undefined;
+                          updateItemRow(index, { priceTier: tier, ...(price === undefined ? {} : { unitPrice: String(price) }) });
+                        }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="legacyCustomer">{t("ui.existingCustomer")}</option><option value="newCustomer">{t("ui.newCustomer")}</option><option value="jumlaMachines">{t("ui.jumlaMachinesCo")}</option><option value="jumlaParts">{t("ui.jumlaSparePartsCo")}</option><option value="sectori">{t("ui.sectoriCompany")}</option><option value="engineer">{t("ui.engineer")}</option><option value="custom">{t("ui.freePriceOptional")}</option></select>
                       </div>
                       <div>
                         <label htmlFor="qty" className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.qty")}</label>
-                        <input id="qty" aria-label={t("sales.qty")} type="number" min="1" value={row.quantity} onChange={(e) => { updateItemRow(index, { quantity: e.target.value }); if (qtyErrors[index]) setQtyErrors((prev) => { const next = { ...prev }; delete next[index]; return next; }); }} className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${qtyErrors[index] ? "border-red-400 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-blue-500 focus:ring-blue-500"}`} />
+                        <input id="qty" data-line={index} data-field="quantity" aria-invalid={qtyErrors[index] ? true : undefined} aria-label={t("sales.qty")} type="number" min="1" value={row.quantity} onChange={(e) => { updateItemRow(index, { quantity: e.target.value }); if (qtyErrors[index]) setQtyErrors((prev) => { const next = { ...prev }; delete next[index]; return next; }); }} className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${qtyErrors[index] ? "border-red-400 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-blue-500 focus:ring-blue-500"}`} />
                         {(qtyErrors[index] || rowErrors[index]) && (
                           <p className="mt-1 text-xs font-medium text-red-600" role="alert">{qtyErrors[index] || rowErrors[index]}</p>
                         )}
                       </div>
                       <div>
                         <label htmlFor="unitPrice" className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.unitPrice")}{row.priceTier === "custom" && <span className="ms-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">{t("ui.free")}</span>}</label>
-                        <input id="unitPrice" aria-label={t("sales.unitPrice")} type="number" min="0" step="0.01" value={row.unitPrice} onChange={(e) => updateItemRow(index, { unitPrice: e.target.value })} placeholder={row.priceTier === "custom" ? t("ui.writeThePriceFreely") : undefined} className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${row.priceTier === "custom" ? "border-amber-400 bg-amber-50/50 focus:border-amber-500 focus:ring-amber-500" : "border-gray-300 focus:border-blue-500 focus:ring-blue-500"}`} />
+                        <input id="unitPrice" data-line={index} data-field="unitPrice" aria-invalid={rowErrors[index] ? true : undefined} aria-label={t("sales.unitPrice")} type="number" min="0" step="0.01" value={row.unitPrice} onChange={(e) => updateItemRow(index, { unitPrice: e.target.value })} placeholder={row.priceTier === "custom" ? t("ui.writeThePriceFreely") : undefined} className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${row.priceTier === "custom" ? "border-amber-400 bg-amber-50/50 focus:border-amber-500 focus:ring-amber-500" : "border-gray-300 focus:border-blue-500 focus:ring-blue-500"}`} />
                         {row.productId && row.priceTier !== "custom" && !(Number(row.unitPrice) > 0) && (
                           <p className="mt-1 text-xs text-amber-700">{t("ui.thisTierSPriceIs")}</p>
                         )}
