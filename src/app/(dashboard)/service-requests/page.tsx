@@ -1,6 +1,7 @@
 "use client";
 
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { arabicFieldError } from "@/lib/arabic-form-validation";
 import { formatNumberAr } from "@/lib/format-number";
 
 import { useEffect, useRef, useState } from "react";
@@ -202,8 +203,14 @@ export default function ServiceRequestsPage() {
   const handleCreate = async (e: React.FormEvent) => {
     if (e?.defaultPrevented) return;
     e.preventDefault();
-    if (!form.customerId || !form.description.trim()) {
-      toastError(t("common.required"));
+    // A refusal names the field it is about, the way the rest of the system does
+    // («اختار «العميل»», «اكتب «الوصف»»). The bare «مطلوب» left the reader
+    // hunting the form for the empty box, and it was the same word for both.
+    const refusal =
+      arabicFieldError({ required: true, type: "select-one", label: t("serviceRequests.selectCustomer"), value: form.customerId }) ??
+      arabicFieldError({ required: true, type: "text", label: t("common.description"), value: form.description });
+    if (refusal) {
+      toastError(refusal);
       return;
     }
     setSaving(true);

@@ -1633,6 +1633,34 @@ export default function ComprehensivePayrollPage() {
             </h2>
             <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:items-center">
               <RefreshButton onRefresh={fetchRuns} refreshing={loadingRuns} className="w-full justify-center sm:w-auto" />
+              {/* The runs list is a table of money like every other list, and it
+                  was the one with no way out to Excel: a sheet could only be
+                  printed or opened run by run. */}
+              <ExportButton
+                filename={`payroll-runs-${new Date().toISOString().slice(0, 10)}`}
+                disabled={runs.length === 0}
+                getExport={() => ({
+                  headers: [
+                    t("ui.monthPeriod"),
+                    t("ui.company"),
+                    t("ui.employees"),
+                    t("ui.totalWages"),
+                    t("ui.totalDeductions"),
+                    t("ui.netForEmployees"),
+                    t("ui.status"),
+                  ],
+                  columnTypes: [undefined, undefined, "number", "number", "number", "number", undefined],
+                  rows: runs.map((r) => [
+                    t("ui.monthP1P2_2", { p1: r.Period?.month, p2: r.Period?.year }),
+                    treasuryOwnerNames.get(r.companyId) ?? "",
+                    String(r.employeeCount ?? 0),
+                    String(r.totalGross ?? 0),
+                    String(r.totalDeductions ?? 0),
+                    String(r.totalNet ?? 0),
+                    payrollStatusLabel(t, effectivePayrollStatus(r)),
+                  ]),
+                })}
+              />
               <button
                 onClick={() => setShowCalcModal(true)}
                 className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 sm:w-auto"
