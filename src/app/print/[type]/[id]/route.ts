@@ -19,6 +19,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ type
   // gets the print dialog without hunting for it.
   if (!response.ok || !response.headers.get("content-type")?.startsWith("text/html")) return response;
   const html = await response.text();
+  if (url.searchParams.get("preview") === "1") {
+    // Same sheet, no print dialog: a reviewer can read the HTML and the numbers.
+    return new Response(html, {
+      headers: { "Content-Type": "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" },
+    });
+  }
   const withPrint = html.includes("</body>")
     ? html.replace("</body>", "<script>window.addEventListener('load',function(){setTimeout(function(){window.print()},150)})</script></body>")
     : `${html}<script>window.addEventListener('load',function(){setTimeout(function(){window.print()},150)})</script>`;

@@ -22,7 +22,10 @@ async function servePrintable(target: Request): Promise<Response> {
     return new Response("تعذر تجهيز مستند الطباعة.", { status: response.status || 502, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
   const html = await response.text();
-  const script = "<script>window.addEventListener('load',function(){setTimeout(function(){window.print()},150)})</script>";
+  // ?preview=1 serves the same sheet without the print dialog: a reviewer reads
+  // the HTML and the numbers without a modal covering the page.
+  const preview = new URL(target.url).searchParams.get("preview") === "1";
+  const script = preview ? "" : "<script>window.addEventListener('load',function(){setTimeout(function(){window.print()},150)})</script>";
   const withPrint = html.includes("</body>") ? html.replace("</body>", `${script}</body>`) : `${html}${script}`;
   return new Response(withPrint, {
     headers: {

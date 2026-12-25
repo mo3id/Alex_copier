@@ -104,7 +104,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     emptyText: printText(lang, "noData"),
   });
 
-  const script = "<script>window.addEventListener('load',function(){setTimeout(function(){window.print()},150)})</script>";
+  // ?preview=1 serves the same sheet without the print dialog: a reviewer reads
+  // the HTML and the numbers without a modal covering the page.
+  const preview = new URL(request.url).searchParams.get("preview") === "1";
+  const script = preview ? "" : "<script>window.addEventListener('load',function(){setTimeout(function(){window.print()},150)})</script>";
   const withPrint = html.includes("</body>") ? html.replace("</body>", `${script}</body>`) : `${html}${script}`;
   return new Response(withPrint, {
     headers: {
