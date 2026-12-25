@@ -334,7 +334,9 @@ async function DELETE__raw(
         if (voucher.status === "POSTED") {
           // Reversing the voucher also removes the expense it belonged to, so
           // the cash refund and the row deletion stay atomic.
-          await reverseTreasuryTransaction(tx, voucher.id, actor.id, "حذف المصروف");
+          // The reversal entry carries the reason the person wrote, not a
+          // generic one: the journal is where someone reads why the money moved.
+          await reverseTreasuryTransaction(tx, voucher.id, actor.id, deleteReason || "حذف المصروف");
           return;
         }
         // A live voucher that never posted has not moved money yet. It used to

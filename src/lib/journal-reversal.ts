@@ -33,13 +33,29 @@ export async function closeOutJournalEntries(
   })) ?? [];
   if (entries.length === 0) return false;
 
+  // Reversals already posted for this document are part of the net. Reversing
+  // only the original is what doubled an expense's reversal: deleting the
+  // expense closed its entry out once, and deleting the voucher it left behind
+  // closed the same entry out again, so the box came back 75 twice while the
+  // treasury held 75 once. Whatever is already reversed is not reversed again.
+  const alreadyReversed = ((await tx.journalEntry.findMany({
+    where: { referenceType: input.reversalReferenceType, referenceId: input.referenceId },
+    include: { items: true },
+  })) ?? []).filter(
+    // A caller that already lists the reversal type in its own referenceTypes
+    // has counted those rows: adding them again would reverse the reversal.
+    (entry) => !input.referenceTypes.some(
+      (type) => type.toLowerCase() === String(entry.referenceType ?? "").toLowerCase(),
+    ),
+  );
+
   // A document can be booked in more than one company — an inter-company sale
   // posts the seller's invoice here and the buyer's order there — so each
   // company's share is reversed inside its own books. Posting every line under
   // the caller's company put a reversal where no entry existed and left the
   // other company's entry standing.
   const byCompany = new Map<string, Map<string, number>>();
-  for (const entry of entries) {
+  for (const entry of [...entries, ...alreadyReversed]) {
     const company = entry.companyId || input.companyId;
     const net = byCompany.get(company) ?? new Map<string, number>();
     for (const line of entry.items) {
@@ -71,7 +87,10 @@ export async function closeOutJournalEntries(
     });
     posted = true;
   }
-  return posted;
+  // True also when a reversal was already there and nothing was left to post:
+  // the caller uses this to know the document's own entry is closed out, and a
+  // false here would make it post a mirror entry on top of an existing one.
+  return posted || alreadyReversed.length > 0;
 }
 
 /**

@@ -19,11 +19,16 @@ import { deletePayrollRunJournal } from "@/lib/hr-payroll-journal";
  * sure the reversal entry is one of them: leaving it out made a delete after a
  * cancel reverse the original accrual a second time.
  */
-const txWith = (asked: string[][] , entries: unknown[]) => ({
+const txWith = (asked: string[][], entries: { referenceType: string }[]) => ({
   journalEntry: {
-    findMany: async ({ where }: { where: { referenceType: { in: string[] } } }) => {
-      asked.push(where.referenceType.in);
-      return where.referenceType.in.includes("PAYROLL_RUN_REVERSAL") ? entries : entries.slice(0, 1);
+    // Answers the reference it is asked for. The close-out reads the document's
+    // own entries and the reversals already beside them, so a stub that hands
+    // the same rows to both questions counts the reversal twice.
+    findMany: async ({ where }: { where: { referenceType: { in: string[] } | string } }) => {
+      const askedFor = where.referenceType;
+      if (typeof askedFor === "string") return entries.filter((entry) => entry.referenceType === askedFor);
+      asked.push(askedFor.in);
+      return entries.filter((entry) => askedFor.in.includes(entry.referenceType));
     },
   },
   payrollRun: { update: async () => ({}) },
@@ -34,6 +39,7 @@ describe("QA rule: cancelling then deleting a payroll run does not reverse it tw
     posted.length = 0;
     const asked: string[][] = [];
     const accrual = {
+      referenceType: "PAYROLL_RUN",
       companyId: "company2",
       items: [
         { accountId: "salary-expense", debit: 6000, credit: 0 },
@@ -42,6 +48,7 @@ describe("QA rule: cancelling then deleting a payroll run does not reverse it tw
       ],
     };
     const reversal = {
+      referenceType: "PAYROLL_RUN_REVERSAL",
       companyId: "company2",
       items: [
         { accountId: "salary-expense", debit: 0, credit: 6000 },

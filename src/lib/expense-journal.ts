@@ -1,13 +1,9 @@
 import type { PrismaTx } from "@/lib/treasury";
 import { closeOutJournalEntries } from "@/lib/journal-reversal";
-import { AccountingError } from "@/lib/accounting/journal";
+import { AccountingError, postJournalEntry } from "@/lib/accounting/journal";
 import { round2 } from "@/lib/purchase-pricing";
 
 export const EXPENSE_JE_REF = "EXPENSE_VOUCHER";
-
-function suffix(): string {
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
-}
 
 /**
  * Close out the entry of an expense voucher — never delete it.
@@ -67,21 +63,18 @@ export async function syncExpenseJournal(
     );
   }
 
-  await tx.journalEntry.create({
-    data: {
-      companyId: input.companyId,
-      entryNumber: `JE-EXP-${suffix()}`,
-      date: input.date ? new Date(input.date) : new Date(),
-      description: input.description,
-      referenceType: EXPENSE_JE_REF,
-      referenceId: input.voucherId,
-      isVerified: true,
-      items: {
-        create: [
-          { accountId: expense.id, debit: amount, credit: 0 },
-          { accountId: cash.id, debit: 0, credit: amount },
-        ],
-      },
-    },
+  // One numbering path for every entry: an expense used to write
+  // «JE-EXP-MY3F4IQTBFKR3W», which is not the JE-2026-XXXX series an accountant
+  // searches the journal by.
+  await postJournalEntry(tx as never, {
+    companyId: input.companyId,
+    date: input.date ? new Date(input.date) : new Date(),
+    description: input.description,
+    referenceType: EXPENSE_JE_REF,
+    referenceId: input.voucherId,
+    lines: [
+      { accountId: expense.id, debit: amount, credit: 0 },
+      { accountId: cash.id, debit: 0, credit: amount },
+    ],
   });
 }

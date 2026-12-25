@@ -3,6 +3,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { formatNumberAr } from "@/lib/format-number";
 import { previewInRollback } from "@/lib/preview";
+import { prisma } from "@/lib/prisma";
 import { createExpensesInTx, type ExpenseLineInput } from "@/lib/expenses/create-expenses";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { TreasuryError } from "@/lib/treasury";
@@ -31,16 +32,46 @@ async function POST__raw(request: Request) {
 
     const items = (Array.isArray(body.items) ? body.items : []) as ExpenseLineInput[];
 
+    // A treasury that cannot cover the expense must not stop the preview: the
+    // reader was left with a closed confirm button and a sentence saying the
+    // effect could not be shown. When the treasury allows an overdraft the
+    // effect is shown with the balance it lands on, and the save itself asks for
+    // the reason. When it does not allow one, the answer says so and says what
+    // to do instead of leaving a dead button.
+    const requestedTreasuryId = typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null;
+    const fundsTreasury = requestedTreasuryId
+      ? await prisma.treasury.findUnique({
+          where: { id: requestedTreasuryId },
+          select: { name: true, currentBalance: true, allowNegative: true },
+        })
+      : await prisma.treasury.findFirst({
+          where: { companyId, isDefault: true },
+          select: { name: true, currentBalance: true, allowNegative: true },
+        });
+    const requestedTotal = money(
+      items.reduce((sum, item) => sum + Number((item as { amount?: unknown }).amount ?? 0), 0),
+    );
+    const shortOfFunds =
+      Boolean(fundsTreasury) && requestedTotal > 0 && money(fundsTreasury?.currentBalance) < requestedTotal;
+    if (shortOfFunds && fundsTreasury && !fundsTreasury.allowNegative) {
+      return NextResponse.json(
+        {
+          error: `رصيد «${fundsTreasury.name}» ${formatNumberAr(money(fundsTreasury.currentBalance))} ج.م والمصروف ${formatNumberAr(requestedTotal)} ج.م. الخزينة دي مش مسموح لها بالسحب على المكشوف، فالحفظ هيترفض. اختار خزينة رصيدها يكفي، أو اطلب من المدير العام تفعيل «السماح بالرصيد السالب» من شاشة الخزائن.`,
+          code: "TREASURY_OVERDRAFT_NOT_ALLOWED",
+        },
+        { status: 409 },
+      );
+    }
+
     const preview = await previewInRollback<ImpactPreview>(async (tx) => {
-      const requestedTreasuryId = typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null;
       const treasuryBefore = requestedTreasuryId
         ? await tx.treasury.findUnique({
             where: { id: requestedTreasuryId },
-            select: { id: true, name: true, currentBalance: true },
+            select: { id: true, name: true, currentBalance: true, allowNegative: true },
           })
         : await tx.treasury.findFirst({
             where: { companyId, isDefault: true },
-            select: { id: true, name: true, currentBalance: true },
+            select: { id: true, name: true, currentBalance: true, allowNegative: true },
           });
 
       const result = await createExpensesInTx(tx, {
@@ -50,7 +81,9 @@ async function POST__raw(request: Request) {
         investorId: typeof body.investorId === "string" && body.investorId ? body.investorId : null,
         createdBy: actor.id,
         clientRequestId: null,
-        overdraft: readOverdraftConfirmation(body),
+        overdraft: shortOfFunds
+          ? { confirmInsufficientBalance: true, insufficientBalanceReason: "معاينة أثر الصرف قبل الحفظ" }
+          : readOverdraftConfirmation(body),
       });
 
       const treasuryAfter = treasuryBefore
@@ -66,7 +99,11 @@ async function POST__raw(request: Request) {
       });
 
       const warnings: string[] = [];
-      if (money(treasuryAfter?.currentBalance) < 0) {
+      if (shortOfFunds && fundsTreasury) {
+        warnings.push(
+          `رصيد «${fundsTreasury.name}» ${formatNumberAr(money(fundsTreasury.currentBalance))} ج.م والمصروف ${formatNumberAr(requestedTotal)} ج.م. لو كمّلت، رصيد الخزينة هيبقى ${formatNumberAr(money(treasuryAfter?.currentBalance))} ج.م، وهنسألك عن سبب الصرف على المكشوف قبل الحفظ.`,
+        );
+      } else if (money(treasuryAfter?.currentBalance) < 0) {
         warnings.push(
           `رصيد الخزينة بعد المصروف ${formatNumberAr(money(treasuryAfter?.currentBalance))} ج.م — هيبقى سالب.`,
         );

@@ -21,9 +21,19 @@ vi.mock("@/lib/document-number", () => ({ nextDocumentNumber: vi.fn(async () => 
 import { reverseSimpleReturnEffects } from "@/lib/returns-simple";
 
 /** A store that refuses to delete a journal entry: the old code did exactly that. */
-const txWith = (entries: unknown[]) => ({
+const txWith = (entries: { referenceType?: string }[]) => ({
   journalEntry: {
-    findMany: async () => entries,
+    // Answers the reference it is asked for: the close-out reads the document's
+    // own entries and the reversals already beside them, and a stub that returns
+    // the same rows to both questions doubles the net.
+    findMany: async (args?: { where?: { referenceType?: { in?: string[] } | string } }) => {
+      const asked = args?.where?.referenceType;
+      if (asked && typeof asked === "object" && Array.isArray(asked.in)) {
+        return entries.filter((entry) => asked.in!.includes(entry.referenceType ?? ""));
+      }
+      if (typeof asked === "string") return entries.filter((entry) => entry.referenceType === asked);
+      return entries;
+    },
     deleteMany: async () => {
       throw new Error("a journal entry must never be deleted — reverse it instead");
     },
@@ -48,6 +58,7 @@ describe("QA rule: rejecting or deleting a simple return reverses its entry", ()
     posted.length = 0;
     await reverseSimpleReturnEffects(txWith([
       {
+        referenceType: "RETURN",
         companyId: "c1",
         items: [
           { accountId: "sales-returns", debit: 300, credit: 0 },

@@ -1032,7 +1032,12 @@ export async function postTreasuryTransaction(
         voucherId: createdVoucher.id,
         date: (createdVoucher as { transactionDate?: Date | string }).transactionDate ?? createdVoucher.createdAt,
         amount: createdVoucher.amount,
-        description: `مصروف — ${(createdVoucher as { description?: string | null }).description ?? createdVoucher.voucherNumber}`,
+        // The voucher's own description already reads «مصروف (إيجار): …»; the
+        // prefix turned that into «مصروف — مصروف (إيجار): …» in the journal.
+        description: expenseEntryDescription(
+          (createdVoucher as { description?: string | null }).description,
+          createdVoucher.voucherNumber,
+        ),
         cashAccountId: treasury.accountId ?? null,
       });
     } else {
@@ -1048,6 +1053,15 @@ export async function postTreasuryTransaction(
 /**
  * Transfers cash between two treasuries belonging to the SAME company.
  */
+/**
+ * The journal line for an expense voucher: the voucher's own words, prefixed
+ * with «مصروف» only when it does not already say it.
+ */
+export function expenseEntryDescription(description: string | null | undefined, voucherNumber: string): string {
+  const text = (description ?? "").trim() || voucherNumber;
+  return /^مصروف/.test(text) ? text : `مصروف — ${text}`;
+}
+
 export async function postTreasuryTransfer(
   tx: PrismaTx,
   input: {
