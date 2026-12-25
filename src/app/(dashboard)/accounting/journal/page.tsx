@@ -8,6 +8,7 @@ import { useToast } from "@/components/UIProvider";
 import Pagination from "@/components/Pagination";
 import { formatNumberAr } from "@/lib/format-number";
 import JournalEntryDeleteDialog from "@/components/accounting/JournalEntryDeleteDialog";
+import { afterEntryDeleted } from "@/lib/journal-list-state";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { exportRowsToCsv } from "@/lib/csv";
 import { useI18n } from "@/i18n/context";
@@ -270,6 +271,11 @@ export default function JournalPage() {
       }
       toastSuccess(`اتحذف القيد ${body?.entryNumber ?? detail.entryNumber} وسُجّل في سجل التدقيق بالسبب.`);
       setDeleteOpen(false);
+      // The row and the «X قيد» badge move now, not after a reload.
+      const after = afterEntryDeleted({ entries, total, page }, detail.id);
+      setEntries(after.entries);
+      setTotal(after.total);
+      if (after.page !== page) setPage(after.page);
       closeDetail();
       await load();
     } catch {
@@ -277,7 +283,7 @@ export default function JournalPage() {
     } finally {
       setDeleteBusy(false);
     }
-  }, [detail, closeDetail, load, toastSuccess]);
+  }, [detail, entries, total, page, closeDetail, load, toastSuccess]);
 
 
   useEffect(() => { void load(); }, [load]);
