@@ -96,12 +96,22 @@ describe("QA Round 9 fixes", () => {
       returnTransaction: { findMany: vi.fn().mockResolvedValue([]) },
       stockMovement: { findMany: vi.fn().mockResolvedValue([]) },
       salesOrderItem: { findMany: vi.fn().mockResolvedValue([]) },
-      product: { deleteMany: vi.fn() },
+      product: {
+        findMany: vi.fn().mockResolvedValue([{ id: "prod_catalog_1", name: "Ricoh MP 2011", sku: "SKU-1", companyId: "c1", isActive: true }]),
+        deleteMany: vi.fn(),
+      },
+      auditLog: { create: vi.fn() },
     };
 
     await removeTradeInItems(tx as never, "so_1");
+    // Only the rows the trade-in created, and each one is named in the log.
     expect(tx.product.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ["prod_catalog_1"] }, isTradeIn: true },
     });
+    expect(tx.auditLog.create).toHaveBeenCalled();
+    const logged = tx.auditLog.create.mock.calls[0][0].data;
+    expect(logged.entity).toBe("Product");
+    expect(logged.entityId).toBe("prod_catalog_1");
+    expect(logged.action).toBe("DELETE");
   });
 });

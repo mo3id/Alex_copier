@@ -152,6 +152,11 @@ async function runOperation(
                   return record;
                 }),
               };
+              // One row removed by a bulk delete is still one identifiable row:
+              // the log carries its id, so «حذف — —» stops being the answer to
+              // "which record went".
+              const only = found.length === 1 ? (found[0] as { id?: unknown }) : null;
+              if (only && typeof only.id === "string") entityId = only.id;
             }
           } catch {
             before = null;

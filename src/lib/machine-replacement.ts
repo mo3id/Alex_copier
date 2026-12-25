@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { auditTransaction } from "@/lib/audit";
+import { auditTransaction, claimAudit, recordAudit } from "@/lib/audit";
 import { findOrCreateMainWarehouse, type InventoryTx } from "@/lib/stock-movement-helper";
 import type { PrismaTx } from "@/lib/treasury";
 
@@ -507,7 +507,30 @@ export async function deleteMachineReplacement(
   }
 
   await tx.machineReplacement.delete({ where: { id: replacement.id } });
-  await tx.product.deleteMany({ where: { id: replacement.productId } });
+  // The replacement's own product row goes with it. It is a side effect of
+  // undoing the swap, so the log names the row instead of leaving a DELETE with
+  // no id and no name behind.
+  const doomedProduct = await tx.product.findFirst({
+    where: { id: replacement.productId },
+    select: { id: true, name: true, sku: true, companyId: true, isActive: true },
+  });
+  if (doomedProduct) {
+    claimAudit("Product");
+    await tx.product.deleteMany({ where: { id: replacement.productId } });
+    await recordAudit(tx as never, {
+      entity: "Product",
+      entityId: doomedProduct.id,
+      action: "DELETE",
+      before: doomedProduct,
+      after: {
+        reason: "صنف الاستبدال اتحذف مع إلغاء عملية استبدال الماكينة",
+        machineReplacementId: replacement.id,
+        oldSerial: old.serialNumber,
+      },
+    });
+  } else {
+    await tx.product.deleteMany({ where: { id: replacement.productId } });
+  }
 
   return {
     replacementId: replacement.id,

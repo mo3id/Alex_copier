@@ -1,4 +1,5 @@
 import type { InventoryTx } from "./stock-movement-helper";
+import { claimAudit, recordAudit } from "@/lib/audit";
 
 /**
  * A returned item in a trade-in invoice. `value` is the PER-UNIT value, so a
@@ -208,6 +209,29 @@ export async function removeTradeInItems(
 
   const usedLater = returns.length > 0 || movements.length > 0 || resaleItems.length > 0;
   if (!usedLater) {
-    await tx.product.deleteMany({ where: { id: { in: uniqueIds }, isTradeIn: true } });
+    // The device rows the invoice created are removed with it. That delete is a
+    // side effect of cancelling or editing the invoice, so the log has to name
+    // each one: a DELETE row with no id and no name leaves an auditor unable to
+    // say which item went, and why.
+    const doomed = await tx.product.findMany({
+      where: { id: { in: uniqueIds }, isTradeIn: true },
+      select: { id: true, name: true, sku: true, companyId: true, isActive: true, purchasePrice: true },
+    });
+    if (doomed.length > 0) {
+      claimAudit("Product");
+      await tx.product.deleteMany({ where: { id: { in: doomed.map((row) => row.id) }, isTradeIn: true } });
+      for (const row of doomed) {
+        await recordAudit(tx as never, {
+          entity: "Product",
+          entityId: row.id,
+          action: "DELETE",
+          before: row,
+          after: {
+            reason: "صنف استبدال اتحذف مع تعديل أو إلغاء الفاتورة اللي أنشأه",
+            salesOrderId: orderId,
+          },
+        });
+      }
+    }
   }
 }

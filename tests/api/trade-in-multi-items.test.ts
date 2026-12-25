@@ -234,7 +234,9 @@ const prismaMock = {
   $transaction: async (fn: (tx: unknown) => unknown) => fn(makeTx()),
 };
 
-vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+// A getter, not a direct reference: the module is loaded before `prismaMock`
+// is initialised, and reading it inside the factory hit the temporal dead zone.
+vi.mock("@/lib/prisma", () => ({ get prisma() { return prismaMock; } }));
 vi.mock("@/lib/accounting/journal", () => ({
   postJournalEntry: async () => undefined,
   resolveAccountId: async () => "acc-1",
