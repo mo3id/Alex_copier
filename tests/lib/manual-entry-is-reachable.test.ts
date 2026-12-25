@@ -25,10 +25,15 @@ describe("the manual journal entry", () => {
     expect(route).toContain("totalCredit");
   });
 
-  it("keeps the save shut until the entry balances and the reason is written", () => {
+  it("keeps the save shut until the entry balances and the reason is written — and says which", () => {
     expect(page).toContain("const balanced = totals.debit > 0 && Math.abs(totals.difference) < 0.005;");
-    expect(page).toContain("reason.trim().length >= 5");
-    expect(page).toContain("filled.length >= 2");
+    // The rules live in the handler now, not in a disabled attribute: a dead
+    // button told the reader nothing, so every refusal names its field.
+    expect(page).toContain("reason.trim().length < 5");
+    expect(page).toContain("filled.length < 2");
+    expect(page).toContain("البيان مطلوب");
+    expect(page).toContain("disabled={saving}");
+    expect(page).not.toContain("disabled={!canSave");
   });
 
   it("posts through the audited transaction, so the entry names who wrote it", () => {
