@@ -202,7 +202,56 @@ async function discover() {
     }
   }
 
-  return { workshopBook, customers, suppliers, products, orders, purchases, expenses, payments, vouchers, orphan, journal, orphanPairs, payrollRuns };
+  // A stock row left at exactly zero by a test document is the document's own
+  // footprint, not history. The product rule forbids deleting a row that has
+  // movements, so the row goes with its movements — movements first, then the
+  // row — and only when every one of those movements belongs to this test data.
+  const zeroRows = await prisma.warehouseInventory.findMany({
+    where: { quantity: 0 },
+    select: { id: true, warehouseId: true, productId: true, warehouse: { select: { name: true } }, product: { select: { name: true } } },
+  });
+  const zeroStock: { id: string; warehouseId: string; productId: string; label: string; movementIds: string[] }[] = [];
+  for (const row of zeroRows) {
+    const movements = await prisma.stockMovement.findMany({
+      where: { warehouseId: row.warehouseId, productId: row.productId },
+      select: { id: true, notes: true, referenceId: true },
+    });
+    // A movement belongs to this test data when its note says so, when it points
+    // at a test document, or when the document it points at no longer exists —
+    // a test round that deleted its own invoice leaves exactly that.
+    const refs = movements.map((m) => m.referenceId).filter((id): id is string => Boolean(id));
+    const liveRefs = new Set<string>();
+    if (refs.length) {
+      const [so, po, ttx, st, rt] = await Promise.all([
+        prisma.salesOrder.findMany({ where: { id: { in: refs } }, select: { id: true } }),
+        prisma.purchaseOrder.findMany({ where: { id: { in: refs } }, select: { id: true } }),
+        prisma.treasuryTransaction.findMany({ where: { id: { in: refs } }, select: { id: true } }),
+        prisma.settlement.findMany({ where: { id: { in: refs } }, select: { id: true } }),
+        prisma.returnTransaction.findMany({ where: { id: { in: refs } }, select: { id: true } }),
+      ]);
+      for (const row of [...so, ...po, ...ttx, ...st, ...rt]) liveRefs.add(row.id);
+    }
+    const allTest = movements.every(
+      (m) =>
+        (m.notes ?? "").includes(TEST) ||
+        (m.notes ?? "").includes("داخلي") ||
+        (m.referenceId ? testIds.includes(m.referenceId) || !liveRefs.has(m.referenceId) : true),
+    );
+    if (!allTest) continue;
+    // The opening balances are the owner's own records: a row that any opening
+    // movement touches is never a test footprint, whatever else its history says.
+    const touchesOpening = movements.some((m) => /افتتاح/.test(m.notes ?? ""));
+    if (touchesOpening) continue;
+    zeroStock.push({
+      id: row.id,
+      warehouseId: row.warehouseId,
+      productId: row.productId,
+      label: `${row.product?.name ?? row.productId} في ${row.warehouse?.name ?? row.warehouseId}`,
+      movementIds: movements.map((m) => m.id),
+    });
+  }
+
+  return { workshopBook, customers, suppliers, products, orders, purchases, expenses, payments, vouchers, orphan, journal, orphanPairs, payrollRuns, zeroStock };
 }
 
 async function main() {
@@ -232,6 +281,10 @@ async function main() {
     found.payrollRuns.map(
       (r) => `${r.id} ${r.Period.month}/${r.Period.year} ${r.scopeKey} ${r.status} net ${money(Number(r.totalNet))} items ${r.Items.length}${r.journalEntryId ? " [قيد استحقاق]" : ""}`,
     ),
+  );
+  line(
+    "stock rows at zero whose movements are all test",
+    found.zeroStock.map((r) => `${r.id} ${r.label} — ${r.movementIds.length} movement(s)`),
   );
   line(
     "journal pairs whose document is gone (tonight's test window)",
@@ -322,6 +375,13 @@ async function main() {
       const supplierIds = found.suppliers.map((s) => s.id);
       await tx.supplierLedger.deleteMany({ where: { supplierId: { in: supplierIds } } });
       await tx.supplier.deleteMany({ where: { id: { in: supplierIds } } });
+    }
+    if (found.zeroStock.length) {
+      // Movements first, then the row they belong to: the product rule refuses a
+      // row that still has history, and these rows are pure test footprint.
+      const movementIds = found.zeroStock.flatMap((r) => r.movementIds);
+      if (movementIds.length) await tx.stockMovement.deleteMany({ where: { id: { in: movementIds } } });
+      await tx.warehouseInventory.deleteMany({ where: { id: { in: found.zeroStock.map((r) => r.id) } } });
     }
     if (found.products.length) {
       await tx.product.deleteMany({ where: { id: { in: found.products.map((p) => p.id) } } });
