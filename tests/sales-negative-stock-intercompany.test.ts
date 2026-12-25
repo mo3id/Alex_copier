@@ -241,7 +241,7 @@ describe("POST /api/sales/intercompany — negative stock policy", () => {
     expect(sourceBalance()).toBe(5);
   });
 
-  it("executes once confirmed, taking the source negative and leaving the destination flat", async () => {
+  it("executes once confirmed: the source goes negative and the buyer holds what it received", async () => {
     store.policies[FROM] = { allowNegativeStock: true, warnOnNegativeStock: true };
     const res = await transfer(8, { allowNegativeStock: true });
     expect(res.status).toBe(201);
@@ -253,12 +253,12 @@ describe("POST /api/sales/intercompany — negative stock policy", () => {
       { productId: "p1", productName: "منتج p1", requested: 8, available: 5, resultingBalance: -3, shortage: 3 },
     ]);
 
-    // Destination: received then consumed, so it ends flat at 0 — a transfer
-    // must not leave stock sitting at the far end, and must not take it negative
-    // either even though the source was allowed to.
-    expect(targetBalance()).toBe(0);
+    // The buyer keeps the units it received: selling them out again in the same
+    // document left it with a purchase invoice and a row of 0, and the unit
+    // vanished from the system.
+    expect(targetBalance()).toBe(8);
     expect(movementsAt(TARGET_WH, "INTER_COMPANY_IN")).toHaveLength(1);
-    expect(movementsAt(TARGET_WH, "SALE_OUT")).toHaveLength(1);
+    expect(movementsAt(TARGET_WH, "SALE_OUT")).toHaveLength(0);
 
     // Source movement records the real quantity shipped, once.
     expect(movementsAt(SOURCE_WH, "INTER_COMPANY_OUT")).toHaveLength(1);
