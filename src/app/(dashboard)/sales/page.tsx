@@ -144,6 +144,10 @@ const makeBlankInterForm = () => ({
   notes: "",
   fromTreasuryId: "",
   toTreasuryId: "",
+  // The two stores the goods leave and arrive in: the internal sale is an
+  // ownership transfer, and it used to always move the main warehouse.
+  fromWarehouseId: "",
+  toWarehouseId: "",
 });
 
 const makeBlankTradeInRow = (): TradeInRow => ({
@@ -952,6 +956,11 @@ export default function SalesPage() {
         notes: order.notes || "",
         fromTreasuryId: inter.interCompanyFromTreasuryId || "",
         toTreasuryId: inter.interCompanyToTreasuryId || "",
+        // The invoice does not store which store moved the goods, so an edit
+        // starts from the main stores — the same behaviour it had before the
+        // pickers existed. The picker is a create-time choice.
+        fromWarehouseId: "",
+        toWarehouseId: "",
       });
       setInterRows(
         order.items.length > 0
@@ -2248,6 +2257,42 @@ export default function SalesPage() {
               </select>
               <p className="text-xs text-slate-500">{t("ui.ifThePayingTreasuryS")}</p>
             </div>
+            {/* Which store the goods leave and which one receives them. The
+                internal sale is an ownership transfer, so the goods have to
+                land in the buyer's store — and the seller may ship from a
+                branch, not only from the main warehouse. */}
+            <div className="space-y-1.5">
+              <label htmlFor="interFromWarehouse" className="block text-sm font-medium text-slate-700">
+                {t("ui.fromWarehouse")}{interForm.fromCompanyId ? ` — ${companies.find((c) => c.id === interForm.fromCompanyId)?.name ?? ""}` : ""}
+              </label>
+              <select
+                id="interFromWarehouse"
+                value={interForm.fromWarehouseId}
+                onChange={(e) => setInterForm({ ...interForm, fromWarehouseId: e.target.value })}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">{t("ui.theMainWarehouse")}</option>
+                {warehouses.filter((w) => interForm.fromCompanyId && w.companyId === interForm.fromCompanyId).map((w) => (
+                  <option key={w.id} value={w.id}>{w.name}{w.isMain ? ` · ${t("ui.main")}` : ""}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="interToWarehouse" className="block text-sm font-medium text-slate-700">
+                {t("ui.toWarehouse")}{interForm.toCompanyId ? ` — ${companies.find((c) => c.id === interForm.toCompanyId)?.name ?? ""}` : ""}
+              </label>
+              <select
+                id="interToWarehouse"
+                value={interForm.toWarehouseId}
+                onChange={(e) => setInterForm({ ...interForm, toWarehouseId: e.target.value })}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">{t("ui.theMainWarehouse")}</option>
+                {warehouses.filter((w) => interForm.toCompanyId && w.companyId === interForm.toCompanyId).map((w) => (
+                  <option key={w.id} value={w.id}>{w.name}{w.isMain ? ` · ${t("ui.main")}` : ""}</option>
+                ))}
+              </select>
+            </div>
             <SelectWithAdd
               label={t("sales.customer")}
               value={interForm.customerId}
@@ -2377,7 +2422,18 @@ export default function SalesPage() {
                       <SelectWithAdd
                         label={t("sales.product")}
                         value={row.productId}
-                        onChange={(v) => updateInterRow(index, { productId: v })}
+                        onChange={(v) => {
+                          // The internal purchase price is the item's cost and the
+                          // unit price is the destination company's tier price —
+                          // both were left for the reader to retype.
+                          const picked = companyProducts(interForm.fromCompanyId).find((product) => product.id === v);
+                          const tier = COMPANY_ORDER_TIERS[interForm.toCompanyId] || "sectori";
+                          const tierPrice = picked && interForm.toCompanyId ? getProductTierPrice(picked, tier) : 0;
+                          updateInterRow(index, {
+                            productId: v,
+                            ...(picked ? { internalPrice: String(picked.purchasePrice ?? 0), customerPrice: tierPrice ? String(tierPrice) : "" } : {}),
+                          });
+                        }}
                         options={companyProducts(interForm.fromCompanyId).map((product) => ({ value: product.id, label: product.name }))}
                         placeholder={t("purchases.selectProduct")}
                         required

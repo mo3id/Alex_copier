@@ -4558,7 +4558,11 @@
     "couldNotLoadTheLastPrice": "مش قادرين نجيب آخر سعر مسجّل للصنف ده — السعر الحالي معروض، وآخر سعر مش معروف.",
     "couldNotLoadTheTreasuries": "مش قادرين نجيب قائمة الخزائن دلوقتي — القائمة فاضية عشان الطلب فشل، مش عشان مفيش خزائن. جرّب تفتح النافذة تاني.",
     "companyMachine": "ماكينة الشركة",
-    "confirmAndPost": "تأكيد وترحيل"
+    "confirmAndPost": "تأكيد وترحيل",
+    "fromWarehouse": "المستودع (من)",
+    "toWarehouse": "المستودع (إلى)",
+    "theMainWarehouse": "المستودع الرئيسي",
+    "main": "رئيسي"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

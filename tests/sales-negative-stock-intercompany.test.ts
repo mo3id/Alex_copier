@@ -53,8 +53,12 @@ function buildTx(work: { inventory: typeof store.inventory; movements: typeof st
   return {
     warehouse: {
       findMany: async () => [
-        { id: SOURCE_WH, companyId: FROM },
-        { id: TARGET_WH, companyId: TO },
+        { id: SOURCE_WH, companyId: FROM, isMain: true, isActive: true },
+        { id: TARGET_WH, companyId: TO, isMain: true, isActive: true },
+        // A branch store on each side: the goods move from and to the store the
+        // sender picked, not always the main one.
+        { id: "FROM-BRANCH", companyId: FROM, isMain: false, isActive: true },
+        { id: "TO-BRANCH", companyId: TO, isMain: false, isActive: true },
       ],
     },
     warehouseInventory: {
@@ -174,6 +178,19 @@ vi.mock("@/lib/intercompany-treasury", async (importOriginal) => {
     postInterCompanyTreasury: async () => undefined,
     reverseInterCompanyTreasury: async () => undefined,
   };
+  it("moves the goods from and to the stores the sender picked", async () => {
+    store.inventory = [
+      { warehouseId: "FROM-BRANCH", productId: "p1", quantity: 4 },
+      { warehouseId: "TO-BRANCH", productId: "p1", quantity: 0 },
+    ];
+    store.movements = [];
+    const res = await transfer(3, { fromWarehouseId: "FROM-BRANCH", toWarehouseId: "TO-BRANCH" });
+    expect(res.status).toBe(201);
+    const out = store.inventory.find((r) => r.warehouseId === "FROM-BRANCH" && r.productId === "p1");
+    const into = store.inventory.find((r) => r.warehouseId === "TO-BRANCH" && r.productId === "p1");
+    expect(out?.quantity).toBe(1);
+    expect(into?.quantity).toBe(3);
+  });
 });
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: async () => ({ id: "u1", companyId: FROM }),

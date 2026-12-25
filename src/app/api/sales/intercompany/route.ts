@@ -92,6 +92,10 @@ async function POST__raw(request: Request) {
       fromTreasuryId,
       toTreasuryId,
       confirmNegativeTreasury,
+      // The two stores the goods actually leave and arrive in. Absent, the
+      // company's main warehouse is used as before.
+      fromWarehouseId,
+      toWarehouseId,
     } = body;
 
     if (
@@ -180,10 +184,18 @@ async function POST__raw(request: Request) {
       // different kind of document and could never be looked up in the register.
       const invoiceNumber = await nextDocumentNumber(tx as never, "SALE", new Date());
       const warehouses = await tx.warehouse.findMany({
-        where: { companyId: { in: [fromCompanyId, toCompanyId] }, isMain: true },
+        where: { companyId: { in: [fromCompanyId, toCompanyId] } },
+        select: { id: true, companyId: true, isMain: true, isActive: true },
       });
-      const sourceWarehouse = warehouses.find((w: { companyId: string }) => w.companyId === fromCompanyId);
-      const targetWarehouse = warehouses.find((w: { companyId: string }) => w.companyId === toCompanyId);
+      // The store the sender picked, or the company's main store. A warehouse
+      // that belongs to another company is not accepted: the goods would move
+      // out of a store the source company does not own.
+      const sourceWarehouse =
+        (fromWarehouseId ? warehouses.find((w: { id: string; companyId: string }) => w.id === fromWarehouseId && w.companyId === fromCompanyId) : null) ??
+        warehouses.find((w: { companyId: string; isMain: boolean }) => w.companyId === fromCompanyId && w.isMain);
+      const targetWarehouse =
+        (toWarehouseId ? warehouses.find((w: { id: string; companyId: string }) => w.id === toWarehouseId && w.companyId === toCompanyId) : null) ??
+        warehouses.find((w: { companyId: string; isMain: boolean }) => w.companyId === toCompanyId && w.isMain);
       if (!sourceWarehouse || !targetWarehouse) {
         throw new Error("WAREHOUSE_NOT_FOUND");
       }
