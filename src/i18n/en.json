@@ -4549,7 +4549,10 @@
     "theTreasuryVoucherItCreatedIsReturned": "The treasury voucher it created is reversed",
     "theTreasuryVoucherItPostedIsReversed": "The treasury voucher it posted is reversed",
     "sortByP1": "Sort by {p1}",
-    "sortBy": "Sort by"
+    "sortBy": "Sort by",
+    "theSaveWasStoppedBeforeItStarted": "The save did not go through — the reason is below",
+    "worthKnowingBeforeYouConfirm": "Worth knowing before you confirm",
+    "nothingWasSentP1FromP2BalanceP3": "The save was not sent: an expense of {p1} EGP from the treasury {p2}, whose balance is {p3} EGP. Nothing was saved — check the amount or the treasury balance and try again."
   },
   "guides": {
     "contentsNav": "Guides contents",

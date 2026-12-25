@@ -4549,7 +4549,10 @@
     "theTreasuryVoucherItCreatedIsReturned": "سند الخزنة اللي اتولد هيتعكس",
     "theTreasuryVoucherItPostedIsReversed": "سند الخزينة اللي اترحل هيتعكس",
     "sortByP1": "ترتيب حسب {p1}",
-    "sortBy": "ترتيب حسب"
+    "sortBy": "ترتيب حسب",
+    "theSaveWasStoppedBeforeItStarted": "الحفظ ما اتمش — السبب تحت",
+    "worthKnowingBeforeYouConfirm": "خد بالك قبل ما تأكد",
+    "nothingWasSentP1FromP2BalanceP3": "الحفظ ما اتبعتش: مصروف {p1} ج.م من خزينة {p2}، ورصيدها {p3} ج.م. العملية ما اتحفظتش — صحّح المبلغ أو راجع رصيد الخزنة وجرّب تاني."
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

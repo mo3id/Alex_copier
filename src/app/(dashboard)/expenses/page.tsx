@@ -108,6 +108,10 @@ export default function FinancePage() {
   const [impactBusy, setImpactBusy] = useState(false);
   const pendingExpensePayload = useRef<Record<string, unknown> | null>(null);
   const confirmedExpensePayload = useRef<Record<string, unknown> | null>(null);
+  // Whether the save actually reached the server. The confirm button used to be
+  // able to close the preview and leave the form cleared with no request sent
+  // and nothing said, so the attempt is now recorded and checked afterwards.
+  const requestSentRef = useRef(false);
   const makeRow = useCallback(
     (): ExpenseRow => ({ key: `expense-row-${++rowIdRef.current}`, categoryId: "", category: "", description: "", amount: "" }),
     []
@@ -442,6 +446,7 @@ export default function FinancePage() {
           }
         );
 
+      requestSentRef.current = true;
       let { response, data } = await submitEditOrCreate(false);
 
       if (response.status === 409 && isInsufficientFunds(data)) {
@@ -1035,11 +1040,28 @@ export default function FinancePage() {
         onConfirm={() => {
           const payload = pendingExpensePayload.current;
           if (!payload) return;
+          const shown = impactPreview;
           confirmedExpensePayload.current = payload;
           setImpactBusy(true);
           setImpactPreview(null);
           setImpactError(null);
-          void handleSubmit();
+          requestSentRef.current = false;
+          void handleSubmit().then(() => {
+            // Nothing was sent: say so, and name the treasury, its balance and
+            // the amount, instead of closing on a form that looks saved.
+            if (requestSentRef.current) return;
+            const treasuryName = treasuries.find((item) => item.id === treasuryId)?.name ?? t("ui.theDefaultTreasury");
+            const amount = Number(shown?.amounts?.[0]?.value ?? 0);
+            const balanceLine = shown?.effects?.find((line) => typeof line.before === "number" || typeof line.before === "string");
+            const balance = balanceLine?.before ?? "—";
+            setFormError(
+              t("ui.nothingWasSentP1FromP2BalanceP3", {
+                p1: formatNumberAr(amount),
+                p2: treasuryName,
+                p3: String(balance),
+              }),
+            );
+          });
         }}
       />
     </div>

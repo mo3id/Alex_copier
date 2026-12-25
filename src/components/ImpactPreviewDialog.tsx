@@ -90,7 +90,13 @@ export default function ImpactPreviewDialog({
       onClose={() => {
         if (!busy) onCancel();
       }}
-      title={preview ? `${preview.kind}${preview.reference ? ` — ${preview.reference}` : ""}` : t("ui.whatWillHappenExactly")}
+      title={
+        preview
+          ? `${preview.kind}${preview.reference ? ` — ${preview.reference}` : ""}`
+          : error
+            ? t("ui.theSaveWasStoppedBeforeItStarted")
+            : t("ui.whatWillHappenExactly")
+      }
       wide
     >
       <div className="space-y-4 text-sm">
@@ -98,7 +104,10 @@ export default function ImpactPreviewDialog({
 
         {error && (
           <div role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-800">
-            <p className="font-semibold">{t("ui.couldNotPrepareTheEffect")}</p>
+            {/* When the effect is on screen under this line, the line must not
+                say the effect could not be worked out: the reader sees a full
+                before/after right below it and stops trusting both. */}
+            <p className="font-semibold">{preview ? t("ui.worthKnowingBeforeYouConfirm") : t("ui.couldNotPrepareTheEffect")}</p>
             <p className="mt-1 whitespace-pre-line">{error}</p>
           </div>
         )}
