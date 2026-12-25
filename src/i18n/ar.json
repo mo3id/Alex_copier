@@ -2530,6 +2530,7 @@
     "deletedUser": "مستخدم محذوف"
   },
   "ui": {
+    "manualEntry": "قيد يدوي",
     "company": "شركة",
     "p1P2BasicP3Egp": "⁦{p1}⁩ - {p2} (الأساسي: {p3} ج.م)",
     "failedToLoadThePayroll": "فشل تحميل كشوف الرواتب",

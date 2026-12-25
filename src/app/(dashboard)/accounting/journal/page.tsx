@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Printer, FileSpreadsheet, FileText, X } from "lucide-react";
+import { Printer, FileSpreadsheet, FileText, X, Plus } from "lucide-react";
 import Pagination from "@/components/Pagination";
 import { formatNumberAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
@@ -420,6 +422,15 @@ export default function JournalPage() {
               className={`px-3 py-2 ${tab === "ledger" ? "bg-blue-600 text-white" : "bg-white text-slate-700"}`}
             >دفتر الأستاذ</button>
           </div>
+          {/* The manual entry screen existed but nothing linked to it: the
+              accountant had no way to reach it from the books. */}
+          <Link
+            href="/accounting/manual-entry"
+            className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          >
+            <Plus size={15} />
+            {t("ui.manualEntry")}
+          </Link>
           <button onClick={() => void print()} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100">
             <Printer size={15} /> {t("ui.print")}
           </button>
