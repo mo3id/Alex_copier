@@ -191,7 +191,32 @@ describe("POST /api/returns/preview — purchase return", () => {
         throw error;
       }
     });
-    tx.supplier.findUnique = vi.fn(async () => ({ name: "مورد الحبر", ledgers: [{ balance: 150 }] }));
+    // The supplier's payable is NOT on his card and NOT on the ledger row, which
+    // only carries the opening balance: it comes from his statement. A supplier
+    // at 150 because of a received invoice and an empty ledger row is exactly
+    // the case that read 0 in the preview while the app showed 150.
+    tx.supplier.findUnique = vi.fn(async () => ({ id: "sup1", name: "مورد الحبر", companyId: "company1" }));
+    Object.assign(tx, {
+      purchaseOrder: {
+        findMany: vi.fn(async () => [
+          {
+            id: "po1",
+            supplierId: "sup1",
+            companyId: "company1",
+            status: "RECEIVED",
+            total: 150,
+            orderDate: new Date("2026-12-25T09:00:00Z"),
+            createdAt: new Date("2026-12-25T09:00:00Z"),
+            paymentMethod: "CREDIT",
+            paidAmount: 0,
+          },
+        ]),
+      },
+      returnTransaction: { findMany: vi.fn(async () => []), aggregate: vi.fn(async () => ({ _sum: { total: 0 } })) },
+      supplierLedger: { findMany: vi.fn(async () => []) },
+      supplierPayment: { findMany: vi.fn(async () => []) },
+      treasuryTransaction: { findMany: vi.fn(async () => []) },
+    });
     tx.warehouseInventory.findMany = vi.fn(async () => [{ productId: "p1", warehouseId: "w1", quantity: 7 }]);
     mocks.create.mockImplementation(async () =>
       NextResponse.json(
@@ -213,10 +238,21 @@ describe("POST /api/returns/preview — purchase return", () => {
     expect(stock.note).toContain("بيخرج من المخزن");
   });
 
-  it("shows the supplier's balance coming down by the return's value", async () => {
+  it("shows the supplier's real payable, not the empty ledger row, coming down by the return", async () => {
     const data = await post(purchaseBody).then((res) => res.json());
     const supplier = data.effects.find((line: { label: string }) => line.label.includes("رصيد المورد"));
+    // 150 owed from the received invoice → 0 after the return of its value.
     expect(supplier).toMatchObject({ before: 150, after: 0 });
+  });
+
+  it("reads the payable from the statement, the same source the supplier screen shows", async () => {
+    const fs = await import("node:fs");
+    const preview = fs.readFileSync("src/app/api/returns/preview/route.ts", "utf8");
+    // The ledger row alone is the opening balance: reading it gave 0 for a
+    // supplier already at 150.
+    expect(preview).toContain("buildSupplierStatement(");
+    expect(preview).toContain("supplierBefore = money(statement.balance);");
+    expect(preview).not.toContain("ledgers?.[0]?.balance");
   });
 
   it("keeps the same direction as the approval, so the two cannot drift apart", async () => {

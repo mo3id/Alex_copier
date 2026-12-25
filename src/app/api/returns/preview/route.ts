@@ -5,6 +5,7 @@ import { crossCompanyResponse } from "@/lib/company-guard";
 import { previewInRollback } from "@/lib/preview";
 import { createSimpleReturns } from "@/lib/returns-create";
 import { formatNumberAr } from "@/lib/format-number";
+import { buildSupplierStatement } from "@/lib/supplier-statement";
 import type { ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 /**
@@ -42,14 +43,7 @@ async function POST__raw(request: Request) {
           ? await tx.customer.findUnique({ where: { id: customerId }, select: { name: true, remainingDebt: true } })
           : null
         : supplierId
-          ? await tx.supplier.findUnique({
-              where: { id: supplierId },
-              // The supplier card has no balance of its own: the running balance
-              // lives on the ledger row for this company, and approving a
-              // purchase return relieves it. Reading only the name left the
-              // preview silent about money that really moves.
-              select: { name: true, ledgers: { where: { companyId }, select: { balance: true } } },
-            })
+          ? await tx.supplier.findUnique({ where: { id: supplierId }, select: { id: true, name: true, companyId: true } })
           : null;
     const productsBefore = await tx.product.findMany({
       where: { id: { in: productIds } },
@@ -108,6 +102,63 @@ async function POST__raw(request: Request) {
           ?.quantity ?? 0,
       );
 
+    // What the company owes the supplier, read the way the supplier screen reads
+    // it. The ledger row holds the OPENING balance only — reading it alone gave
+    // 0 for a supplier whose invoice had already put him at 150, so the preview
+    // promised «0 ← -150» where the truth was «150 ← 0».
+    // A reversed voucher and the voucher that reversed it both stay out of the
+    // payable, exactly as the supplier statement treats them.
+    const liveTreasury = <T extends { id: string; reversedTransactionId: string | null }>(rows: T[]): T[] => {
+      const reversedTargets = new Set(rows.map((row) => row.reversedTransactionId).filter((id): id is string => Boolean(id)));
+      return rows.filter((row) => !row.reversedTransactionId && !reversedTargets.has(row.id));
+    };
+    let supplierBefore: number | null = null;
+    if (type === "PURCHASE_RETURN" && supplierId) {
+      const [orders, approvedReturns, ledgers, payments, treasuryTxs] = await Promise.all([
+        tx.purchaseOrder.findMany({
+          where: { supplierId },
+          select: { id: true, supplierId: true, companyId: true, status: true, total: true, orderDate: true, createdAt: true, paymentMethod: true, paidAmount: true },
+        }),
+        tx.returnTransaction.findMany({
+          where: { supplierId, status: { in: ["APPROVED", "COMPLETED"] } },
+          select: { id: true, supplierId: true, purchaseOrderId: true, total: true, status: true, createdAt: true },
+        }),
+        tx.supplierLedger.findMany({ where: { supplierId }, select: { balance: true } }),
+        tx.supplierPayment.findMany({
+          where: { supplierId },
+          select: { id: true, supplierId: true, companyId: true, purchaseOrderId: true, amount: true, paymentDate: true, paymentMethod: true, docNumber: true, notes: true, createdAt: true },
+        }),
+        tx.treasuryTransaction.findMany({
+          where: { supplierId, partyType: "SUPPLIER", status: "POSTED" },
+          select: { id: true, companyId: true, voucherType: true, voucherNumber: true, amount: true, transactionDate: true, description: true, reversedTransactionId: true, createdAt: true },
+        }),
+      ]);
+      const receipts = liveTreasury(treasuryTxs)
+        .filter((t) => t.voucherType === "RECEIPT")
+        .map((t) => ({
+          id: `treasury-${t.id}`,
+          supplierId,
+          companyId: t.companyId,
+          purchaseOrderId: null,
+          amount: -t.amount,
+          paymentDate: t.transactionDate,
+          paymentMethod: "RECEIPT",
+          docNumber: t.voucherNumber,
+          notes: "",
+          createdAt: t.createdAt,
+        }));
+      const statement = buildSupplierStatement(
+        supplierId,
+        orders.map((o) => ({ ...o, orderDate: o.orderDate?.toISOString() ?? null, createdAt: o.createdAt.toISOString() })),
+        approvedReturns.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
+        partyBefore?.name ?? undefined,
+        [...payments, ...receipts],
+        "ar",
+        -ledgers.reduce((sum, row) => sum + Number(row.balance || 0), 0),
+      );
+      supplierBefore = money(statement.balance);
+    }
+
     const total = rows.reduce((sum, row) => sum + Number(row.total ?? 0), 0);
     // Which way the shelf moves depends on the return, and the sign is the whole
     // point of the preview: a sale return brings goods back in, a purchase
@@ -135,14 +186,13 @@ async function POST__raw(request: Request) {
         note: "بيتحرك عند اعتماد المرتجع",
       });
     }
-    if (type === "PURCHASE_RETURN" && partyBefore && "ledgers" in partyBefore) {
+    if (type === "PURCHASE_RETURN" && supplierBefore !== null) {
       // A purchase return relieves what the company owes the supplier, the same
       // way the approval does.
-      const before = money(Number(partyBefore.ledgers?.[0]?.balance ?? 0));
       effects.push({
         label: "رصيد المورد (اللي علينا له)",
-        before,
-        after: money(before - total),
+        before: supplierBefore,
+        after: money(supplierBefore - total),
         note: "بيتحرك عند اعتماد المرتجع",
       });
     }
