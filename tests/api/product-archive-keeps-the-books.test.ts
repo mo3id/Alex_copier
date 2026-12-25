@@ -8,7 +8,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mocks = vi.hoisted(() => {
-  const tx = { product: { update: vi.fn(), delete: vi.fn() }, stockMovement: { deleteMany: vi.fn() }, warehouseInventory: { deleteMany: vi.fn() } };
+  const tx = {
+    product: { update: vi.fn(), delete: vi.fn(async () => ({ id: "p1" })) },
+    stockMovement: { deleteMany: vi.fn() },
+    warehouseInventory: { deleteMany: vi.fn() },
+    sparePartCompatibility: { deleteMany: vi.fn() },
+    machineReplacement: { deleteMany: vi.fn() },
+  };
   return {
     tx,
     prisma: {
@@ -110,6 +116,28 @@ describe("D4: archiving a product with stock on hand", () => {
     // «الأرصدة الافتتاحية» has no sidebar entry: it is the button on «دليل الحسابات».
     expect(body.error).toContain("دليل الحسابات");
     expect(body.error).toContain("الأرصدة الافتتاحية");
+  });
+
+  it("lets an archived product's leftover stock leave with it, and logs the quantity", async () => {
+    // D16: the tester's 25 test units sat on archived products that no screen
+    // showed and no route would clear. An archived product is out of the
+    // catalogue, so its row is not sellable stock: the delete takes it and says
+    // how much it took.
+    mocks.prisma.product.findUnique.mockResolvedValue({ ...product, isActive: false });
+    mocks.productUsage.mockResolvedValue({ live: 0, details: [] });
+    const res = await DELETE(del(), params);
+    expect(res.status).toBe(200);
+    expect((await res.json()).archived).toBe(false);
+    expect(mocks.tx.warehouseInventory.deleteMany).toHaveBeenCalledWith({ where: { productId: "p1" } });
+    expect(mocks.recordAudit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        entity: "Product",
+        entityId: "p1",
+        action: "DELETE",
+        after: expect.objectContaining({ stockRemoved: 5 }),
+      }),
+    );
   });
 
   it("allows the archive once the stock is off the shelf", async () => {

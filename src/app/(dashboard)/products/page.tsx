@@ -202,6 +202,9 @@ export default function ProductsPage() {
     editingId,
   });
   const hasActiveFilters = typeFilter !== "" || companyFilter !== "" || activeFilter !== "" || search !== "";
+  // How many of this company's products are archived: the chip only appears
+  // when there is something to find.
+  const archivedCount = products.filter((p) => p.isActive === false).length;
 
   const stats = useMemo(() => {
     // The cards sit above the table, so they describe what the table is showing.
@@ -607,7 +610,20 @@ export default function ProductsPage() {
             <span className="mt-1 block text-xs font-medium text-slate-500">{t("ui.p1Results", { p1: filtered.length })}</span>
           </div>
           <FilterSelect value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1); }} options={[{ value: "SPARE_PART", label: t("products.sparePart") }, { value: "MACHINE", label: t("products.machine") }]} allLabel={`${t("products.type")} — ${t("common.all")}`} className="md:w-44" />
-          <FilterSelect value={activeFilter} onChange={(v) => { setActiveFilter(v); setPage(1); }} options={[{ value: "true", label: t("common.active") }, { value: "false", label: t("common.inactive") }]} allLabel={`${t("common.status")} — ${t("common.all")}`} className="md:w-36" />
+          {/* «غير نشط» read as a state, not as a place to find what the list hid:
+              an archived product had no way back on screen, so it could not be
+              found, reactivated or deleted. The filter says «مؤرشف», and when any
+              exist a chip names how many and opens them in one click. */}
+          <FilterSelect value={activeFilter} onChange={(v) => { setActiveFilter(v); setPage(1); }} options={[{ value: "true", label: t("common.active") }, { value: "false", label: t("products.archived") }]} allLabel={`${t("common.status")} — ${t("common.all")}`} className="md:w-36" />
+          {archivedCount > 0 && activeFilter !== "false" && (
+            <button
+              type="button"
+              onClick={() => { setActiveFilter("false"); setPage(1); }}
+              className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+            >
+              {t("ui.p1ArchivedShowThem", { p1: archivedCount })}
+            </button>
+          )}
           {hasActiveFilters && (<button onClick={() => { setSearch(""); setTypeFilter(""); setCompanyFilter(""); setActiveFilter(""); }} className="text-sm text-slate-500 underline transition hover:text-slate-700">{t("common.resetFilters")}</button>)}
           <TablePrintButton page="products" title={t("products.title")} filename="products" getRows={exportPayload} />
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="products" getExport={exportPayload} disabled={filtered.length === 0} />

@@ -1630,6 +1630,7 @@
     "description": "الوصف",
     "deleteConfirm": "هل أنت متأكد من حذف هذا المنتج؟ إذا كان مستخدمًا في سجلات سابقة فسيتم أرشفته بدلًا من حذفه.",
     "archivedNotice": "المنتج مستخدم في سجلات، تم أرشفته بدلًا من حذفه",
+    "archived": "مؤرشف",
     "stats": {
       "total": "إجمالي المنتجات",
       "machines": "ماكينات",
@@ -4208,6 +4209,7 @@
     "searching": "جاري البحث...",
     "showingP1OfP2Type": "عرض {p1} من {p2}— اكتب للبحث أو",
     "showMore": "عرض المزيد",
+    "p1ArchivedShowThem": "فيه {p1} صنف مؤرشف — اعرضهم",
     "p1Results": "{p1} نتيجة",
     "clearTheSelection": "مسح الاختيار",
     "theP1FieldIsRequired": "حقل \"{p1}\" مطلوب",

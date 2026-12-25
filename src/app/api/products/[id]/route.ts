@@ -361,7 +361,15 @@ async function DELETE__raw(
     // in the log for a delete the user was told did not happen. The empty rows
     // are cleared inside the transaction below, where the product really goes.
     const onHand = await stockOnHand(id);
-    if (Math.abs(onHand) > 0.0005) {
+    const usageBefore = await productUsage(id);
+    // Stock on an ACTIVE product is real stock: it cannot be archived or deleted
+    // out from under its own inventory row. Stock on an ALREADY archived product
+    // is the leftover the tester could not reach from any screen — the product is
+    // out of the catalogue, so the row is not sellable stock, and the delete is
+    // the one operation that can clear it. That delete is logged with the
+    // quantity and the value it removed.
+    const leftoverOnArchived = existing.isActive === false;
+    if (Math.abs(onHand) > 0.0005 && !leftoverOnArchived) {
       claimAudit("Product");
       await auditTransaction(async (tx) => {
         await recordAudit(tx, {
@@ -378,7 +386,7 @@ async function DELETE__raw(
       );
     }
 
-    const usage = await productUsage(id);
+    const usage = usageBefore;
     if (usage.live > 0) {
       // Soft-disable instead: history must stay intact for reports. Archived
       // rows are excluded from the name-uniqueness rule, so the name is free.
@@ -419,7 +427,23 @@ async function DELETE__raw(
     // only what carries no effect: movement history of an empty balance, stock
     // rows at zero, spare-part compatibilities and replacement links. Anything
     // with an effect was counted above and kept the product archived instead.
+    claimAudit("Product");
     await auditTransaction(async (tx) => {
+      if (Math.abs(onHand) > 0.0005) {
+        // Nothing else records this: the row leaves the warehouse with the
+        // product, so the log has to say how much stock went with it.
+        await recordAudit(tx, {
+          entity: "Product",
+          entityId: id,
+          action: "DELETE",
+          before: existing,
+          after: {
+            ...existing,
+            stockRemoved: onHand,
+            reason: "حذف صنف مؤرشف — تصفية رصيد مخزون بلا صنف في القائمة",
+          },
+        });
+      }
       await tx.stockMovement.deleteMany({ where: { productId: id } });
       await tx.warehouseInventory.deleteMany({ where: { productId: id } });
       await tx.sparePartCompatibility.deleteMany({

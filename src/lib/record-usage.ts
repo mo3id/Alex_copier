@@ -95,6 +95,7 @@ export async function productUsage(id: string): Promise<RecordUsage> {
     serviceRequests,
     custodies,
     replacements,
+    journalEntries,
   ] = await Promise.all([
     // A row left at zero holds no stock, so it is not a reason to keep the
     // product. Written as "above or below zero" on purpose: `not: 0` leaves the
@@ -117,6 +118,13 @@ export async function productUsage(id: string): Promise<RecordUsage> {
     prisma.serviceRequest.count({ where: { machine: { productId: id } } }),
     prisma.sparePartCustody.count({ where: { productId: id } }),
     prisma.machineReplacement.count({ where: { productId: id } }),
+    // An entry that names this product by id is a record the product is still in:
+    // its opening stock, its stock adjustments. Deleting the product left those
+    // entries pointing at a row that no longer exists — the confirm dialog said
+    // «مش مرتبط بأي سجل» while the ledger still carried 500 of inventory. Counted
+    // as live so the product is archived (and stays attributable), never deleted
+    // out from under its own entries.
+    prisma.journalEntry.count({ where: { referenceId: id } }),
   ]);
   return summarise([
     { key: "stock", label: "أرصدة مخزون", count: stock },
@@ -129,6 +137,7 @@ export async function productUsage(id: string): Promise<RecordUsage> {
     { key: "serviceRequests", label: "طلبات صيانة", count: serviceRequests },
     { key: "custodies", label: "عهد", count: custodies },
     { key: "replacements", label: "استبدالات", count: replacements },
+    { key: "journalEntries", label: "قيود يومية", count: journalEntries },
   ]);
 }
 

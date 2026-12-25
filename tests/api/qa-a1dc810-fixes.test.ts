@@ -21,6 +21,8 @@ const {
     // The archive is refused while stock is on hand, so the route reads the
     // quantities before it decides; this store answers «none left».
     warehouseInventory: { count: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn(async () => []) },
+    // Counted as live: an entry naming the product is a record it is still in.
+    journalEntry: { count: vi.fn(async () => 0) },
     salesOrderItem: { count: vi.fn() },
     purchaseOrderItem: { count: vi.fn() },
     returnTransaction: { count: vi.fn() },
