@@ -790,7 +790,7 @@ export default function SettlementsPage() {
                             title={t("common.print")}
                             aria-label={t("common.print")}
                           >
-                            <Printer size={12} />
+                            <Printer size={12} />{t("common.print")}
                           </a>
                           {/* New settlements are saved verified; the button stays for
                               the rows that were saved before that, and says so. */}

@@ -1838,16 +1838,19 @@ export default function TreasuryPage() {
                       <td className="whitespace-nowrap px-4 py-3 text-center">
                         <div className="inline-flex items-center gap-1">
                           {/* A plain link to the voucher's own page: the browser
-                              opens it and the page prints itself. */}
-                          <a
-                            href={`/print/voucher/${encodeURIComponent(tx.id)}?format=a4&lang=${locale === "en" ? "en" : "ar"}`}
+                              opens it and the page prints itself. It carries its
+                              own label, like every other row action: an icon on
+                              its own read as decoration, and the voucher looked
+                              like it had no print at all. */}
+                          <a href={`/print/voucher/${encodeURIComponent(tx.id)}?format=a4&lang=${locale === "en" ? "en" : "ar"}`}
                             target="_blank"
                             rel="noopener"
                             title={t("treasury.print")}
                             aria-label={t("treasury.print")}
-                            className="inline-flex items-center rounded-md px-1.5 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                           >
                             <Printer className="h-4 w-4" />
+                            <span>{t("treasury.print")}</span>
                           </a>
                           {canEdit && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && tx.voucherType !== "TRANSFER" && (
                             <RowAction label={t("ui.editTheVoucher")} icon={<Pencil className="h-4 w-4" />} onClick={() => openEditTx(tx)} tone="primary" />
@@ -2888,9 +2891,22 @@ export default function TreasuryPage() {
           className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
         >
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex items-center justify-between gap-2">
               <h2 className="text-lg font-bold text-slate-900">{t("ui.editVoucherP1", { p1: editTx.voucherNumber })}</h2>
-              <button type="button" onClick={() => setEditTx(null)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+              <div className="flex items-center gap-2">
+                {/* The voucher is printable from its own screen too, not only
+                    from the row: editing it is when a person is holding it. */}
+                <a href={`/print/voucher/${encodeURIComponent(editTx.id)}?format=a4&lang=${locale === "en" ? "en" : "ar"}`}
+                  target="_blank"
+                  rel="noopener"
+                  title={t("ui.printTheVoucher")}
+                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>{t("ui.printTheVoucher")}</span>
+                </a>
+                <button type="button" onClick={() => setEditTx(null)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+              </div>
             </div>
             <div className="space-y-3">
               <div><label htmlFor="edit-voucher-amount" className="text-xs font-medium text-slate-600">{t("ui.amount")}</label><input id="edit-voucher-amount" type="number" value={editAmount} onChange={(e) => setEditAmount(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>

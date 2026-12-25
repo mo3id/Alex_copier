@@ -96,7 +96,7 @@ export default function JournalPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const { success: toastSuccess, error: toastError } = useToast();
+  const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
   const [detailError, setDetailError] = useState("");
 
   const openDetail = useCallback(async (id: string) => {
@@ -358,6 +358,12 @@ export default function JournalPage() {
   // التصدير بيطلّع كل الصفوف المفلترة، مش الصفحة اللي على الشاشة بس.
   const exportCsv = () => {
     const name = companyName ? `${companyName} - ` : "";
+    // ملف فاضي مش تصدير: من غير الكلمة دي الضغطة بتبان كأن الشاشة علّقت.
+    const rowCount = tab === "journal" ? entries.length : tab === "ledger" ? (ledger?.rows?.length ?? 0) : rows.length;
+    if (rowCount === 0) {
+      toastInfo(t("common.nothingToExport"));
+      return;
+    }
     if (tab === "journal") {
       const headers = [t("ui.entryNumber"), t("ui.date"), t("ui.account"), t("ui.debit"), t("ui.credit_3"), t("ui.description")];
       const body: string[][] = [];
