@@ -179,7 +179,7 @@ export default function SuppliersPage() {
   useEffect(() => {
     fetchSuppliers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search, companyFilter, archivedFilter]);
+  }, [page, search, companyFilter, archivedFilter, sort.field, sort.dir]);
   const { refresh, refreshing } = useAutoRefresh(fetchSuppliers, ["suppliers", "purchases", "returns", "payments"]);
 
   // The server already applied the filter and the page window; these are the

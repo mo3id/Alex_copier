@@ -507,7 +507,7 @@ export default function SalesPage() {
     setOrders(rows);
     setTotal(Number(body.total ?? rows.length));
     if (body.stats) setServerStats(body.stats);
-  }, [page, customerFilter, paymentFilter, typeFilter, companyFilter, dateFrom, dateTo, search]);
+  }, [page, customerFilter, paymentFilter, typeFilter, companyFilter, dateFrom, dateTo, search, sort.field, sort.dir]);
 
   useEffect(() => {
     void loadOrders();

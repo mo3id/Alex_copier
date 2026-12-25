@@ -284,7 +284,7 @@ export default function PurchasesPage() {
     setOrders(Array.isArray(body.orders) ? body.orders : []);
     setTotal(Number(body.total ?? 0));
     if (body.stats) setServerStats(body.stats);
-  }, [page, statusFilter, companyFilter, dateFrom, dateTo, search, supplierFilter]);
+  }, [page, statusFilter, companyFilter, dateFrom, dateTo, search, supplierFilter, sort.field, sort.dir]);
 
   useEffect(() => {
     void loadOrders();

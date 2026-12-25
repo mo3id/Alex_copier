@@ -121,7 +121,7 @@ export default function AuditLogPage() {
     } finally {
       setLoading(false);
     }
-  }, [actorId, entity, action, screen, from, to, search, page, pageSize, t]);
+  }, [actorId, entity, action, screen, from, to, search, page, pageSize, sort.field, sort.dir, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect

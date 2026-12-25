@@ -525,7 +525,7 @@ export default function TreasuryPage() {
         setLoading(false);
       }
     }
-  }, [companyId, selectedTreasuryId, voucherTypeFilter, search, fromDate, toDate, includeDeleted, page, pageSize]);
+  }, [companyId, selectedTreasuryId, voucherTypeFilter, search, fromDate, toDate, includeDeleted, page, pageSize, sort.field, sort.dir]);
 
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["treasury", "expenses", "settlements", "hr"]);
 

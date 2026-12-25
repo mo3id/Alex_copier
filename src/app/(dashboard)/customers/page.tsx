@@ -285,7 +285,7 @@ export default function CustomersPage() {
       return;
     }
     void refresh();
-  }, [search, typeFilter, companyTab, archivedFilter, page, refresh]);
+  }, [search, typeFilter, companyTab, archivedFilter, page, sort.field, sort.dir, refresh]);
 
   const activeCompanies = useMemo(() => companies.filter((c) => c.isActive !== false), [companies]);
 
