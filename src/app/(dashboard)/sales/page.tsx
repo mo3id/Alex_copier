@@ -3,6 +3,7 @@
 import SortableTh from "@/components/SortableTh";
 import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import { DEFAULT_VAT_RATE, resolveTaxRate } from "@/lib/vat";
+import { linePriceFor } from "@/lib/sale-line-price";
 import {
   appendItemRow,
   appendRow,
@@ -863,22 +864,20 @@ export default function SalesPage() {
         const selectedProduct = products.find((product) => product.id === merged.productId);
         if (selectedProduct) {
           if (merged.priceTier === "custom") {
-            // free price: keep what user typed; suggest default price only for a newly picked product
+            // A free price is the reader's: only a newly picked product suggests
+            // one, and nothing is written when the product carries no price.
             if (productChanged) {
-              const fallback = firstPricedTier(selectedProduct);
-              merged.unitPrice = String(fallback.price);
+              const suggested = linePriceFor(selectedProduct, merged.priceTier);
+              if (suggested.price !== null) merged.unitPrice = String(suggested.price);
             }
           } else {
-            const tierPrice = getProductTierPrice(selectedProduct, merged.priceTier || "newCustomer");
-            if (tierPrice > 0) {
-              merged.unitPrice = String(tierPrice);
-            } else {
-              // The chosen tier was never priced: take the price the product does
-              // have and say which tier that is, rather than opening at zero.
-              const fallback = firstPricedTier(selectedProduct);
-              merged.unitPrice = String(fallback.price);
-              if (fallback.price > 0) merged.priceTier = fallback.tier;
-            }
+            // The chosen tier may never have been priced: take the price the
+            // product does have and say which tier that is. When the product has
+            // no price at all, the box is emptied instead of showing 0 — a zero
+            // looks like a price, and the invoice then reads as a real sale.
+            const resolved = linePriceFor(selectedProduct, merged.priceTier || "newCustomer");
+            merged.unitPrice = resolved.price === null ? "" : String(resolved.price);
+            merged.priceTier = resolved.tier;
           }
         }
       }
