@@ -295,64 +295,23 @@ export default function JournalPage() {
 
   const companyName = companies.find((c) => c.id === companyId)?.nameAr || companies.find((c) => c.id === companyId)?.name || "";
 
-  const print = async () => {
-    const meta = [
-      { label: t("ui.company"), value: companyName },
-      { label: t("period.period"), value: periodLabel || t("period.all") },
-    ];
-    if (tab === "journal") {
-      const headers = [t("ui.entryNumber"), t("ui.date"), t("ui.account"), t("ui.debit"), t("ui.credit_3"), t("ui.description")];
-      const body: string[][] = [];
-      for (const entry of entries) {
-        entry.items.forEach((line, index) => {
-          body.push([
-            index === 0 ? entry.entryNumber : "",
-            index === 0 ? new Date(entry.date).toLocaleDateString("ar-EG-u-nu-latn") : "",
-            `${line.account.code} — ${line.account.name}`,
-            line.debit ? formatNumberAr(line.debit) : "",
-            line.credit ? formatNumberAr(line.credit) : "",
-            index === 0 ? entry.description : "",
-          ]);
-        });
-      }
-      meta.push({ label: t("ui.rowsPrinted"), value: String(entries.length) });
-      meta.push({ label: t("ui.totalDebitCredit"), value: `${formatNumberAr(journalTotals.debit)} / ${formatNumberAr(journalTotals.credit)}` });
-      await printHtmlDocument(buildPrintTable(t("ui.journal"), headers, body, locale, meta), t("ui.journal"));
-      return;
-    }
-    if (tab === "ledger") {
-      const headers = [t("ui.date"), t("ui.entryNumber"), t("ui.description"), t("ui.debit"), t("ui.credit_3"), t("ui.balance")];
-      const body = (ledger?.rows ?? []).map((row) => [
-        new Date(row.date).toLocaleDateString("ar-EG-u-nu-latn"),
-        row.entryNumber,
-        row.description || "",
-        row.debit ? formatNumberAr(row.debit) : "",
-        row.credit ? formatNumberAr(row.credit) : "",
-        formatNumberAr(row.balance),
-      ]);
-      meta.push({ label: t("ui.account"), value: ledger?.account ? `${ledger.account.code} — ${ledger.account.name}` : "" });
-      meta.push({ label: t("ui.openingBalance"), value: formatNumberAr(ledger?.openingBalance ?? 0) });
-      meta.push({ label: t("ui.rowsPrinted"), value: String(body.length) });
-      meta.push({ label: t("ui.totalDebitCredit"), value: `${formatNumberAr(ledger?.totals.debit ?? 0)} / ${formatNumberAr(ledger?.totals.credit ?? 0)}` });
-      meta.push({ label: t("ui.balance"), value: formatNumberAr(ledger?.totals.closing ?? 0) });
-      await printHtmlDocument(buildPrintTable(t("ui.journal"), headers, body, locale, meta), t("ui.journal"));
-      return;
-    }
-    const headers = movementOnly
-      ? [t("ui.code"), t("ui.account"), t("period.movementDebit"), t("period.movementCredit")]
-      : [t("ui.code"), t("ui.account"), t("period.openingDebit"), t("period.openingCredit"), t("period.movementDebit"), t("period.movementCredit"), t("period.closingDebit"), t("period.closingCredit")];
-    const body = rows.map((row) =>
-      movementOnly
-        ? [row.code, row.name, row.movementDebit ? formatNumberAr(row.movementDebit) : "", row.movementCredit ? formatNumberAr(row.movementCredit) : ""]
-        : [
-            row.code, row.name,
-            row.openingDebit ? formatNumberAr(row.openingDebit) : "", row.openingCredit ? formatNumberAr(row.openingCredit) : "",
-            row.movementDebit ? formatNumberAr(row.movementDebit) : "", row.movementCredit ? formatNumberAr(row.movementCredit) : "",
-            row.closingDebit ? formatNumberAr(row.closingDebit) : "", row.closingCredit ? formatNumberAr(row.closingCredit) : "",
-          ],
-    );
-    meta.push({ label: t("ui.rowsPrinted"), value: String(rows.length) });
-    await printHtmlDocument(buildPrintTable(t("ui.trialBalance"), headers, body, locale, meta), t("ui.trialBalance"));
+  // A report prints from its own page, not from this one. Building the sheet in
+  // the browser and handing it to a hidden frame meant that when the popup was
+  // blocked the browser printed this screen instead — the sidebar, the filters
+  // and the buttons, with no report on it. The sheet has an address now, and it
+  // carries the same filter scope the screen is showing.
+  const print = () => {
+    const kind = tab === "journal" ? "journal" : tab === "ledger" ? "ledger" : "trial";
+    const query = new URLSearchParams();
+    if (companyId) query.set("companyId", companyId);
+    if (preset) query.set("period", preset);
+    if (from) query.set("from", from);
+    if (to) query.set("to", to);
+    if (hideReversals) query.set("hideReversals", "1");
+    if (kind === "ledger" && ledgerAccountId) query.set("accountId", ledgerAccountId);
+    if (kind === "trial" && movementOnly) query.set("movementOnly", "1");
+    query.set("lang", locale === "en" ? "en" : "ar");
+    window.open(`/print/report/${kind}?${query.toString()}`, "_blank");
   };
 
   // التصدير بيطلّع كل الصفوف المفلترة، مش الصفحة اللي على الشاشة بس.
@@ -498,7 +457,7 @@ export default function JournalPage() {
             <Plus size={15} />
             {t("ui.manualEntry")}
           </Link>
-          <button onClick={() => void print()} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100">
+          <button onClick={() => print()} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100">
             <Printer size={15} /> {t("ui.print")}
           </button>
           <button onClick={() => exportCsv()} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
