@@ -9,6 +9,7 @@ import { clearFieldError, type FieldErrors } from "@/lib/contact-field-errors";
 import { notifyDataChanged } from "@/lib/data-events";
 import SubmitButton from "@/components/SubmitButton";
 import { Save, X } from "lucide-react";
+import { useConfirm } from "@/components/UIProvider";
 
 export interface CompanyOption {
   id: string;
@@ -149,6 +150,8 @@ export default function ProductFormModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open, onClose]);
 
+  const confirmAction = useConfirm();
+
   if (!open) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -165,11 +168,18 @@ export default function ProductFormModal({
     let confirmOpeningStock = false;
     if (!isEdit && openingQuantity > 0 && openingCost > 0) {
       const value = Math.round(openingQuantity * openingCost * 100) / 100;
-      const approved = window.confirm(
-        `الصنف هيتسجل بكمية ابتدائية ${openingQuantity} × ${openingCost} = ${formatNumberAr(value)} ج.م.\n`
-        + "وهتترحّل كرصيد افتتاحي: مدين حساب المخزون ودائن «3900 أرصدة افتتاحية».\n"
-        + "تحب نكمل؟",
-      );
+      // A native window.confirm is auto-dismissed (as "no") by browsers and by
+      // automation, which reads as a dead Save button. The question is drawn
+      // inside the app instead, and its answer always settles.
+      const approved = await confirmAction({
+        title: "تأكيد الرصيد الافتتاحي",
+        message:
+          `الصنف هيتسجل بكمية ابتدائية ${openingQuantity} × ${openingCost} = ${formatNumberAr(value)} ج.م.\n`
+          + "وهتترحّل كرصيد افتتاحي: مدين حساب المخزون ودائن «3900 أرصدة افتتاحية».\n"
+          + "تحب نكمل؟",
+        confirmLabel: "أيوه، كمّل",
+        cancelLabel: "إلغاء",
+      });
       if (!approved) return;
       confirmOpeningStock = true;
     }
@@ -178,10 +188,14 @@ export default function ProductFormModal({
     // and the ledger move together, and the difference is a stock-take entry.
     let confirmStockAdjustment = false;
     if (isEdit && openingQuantity > 0 && openingCost > 0) {
-      const approved = window.confirm(
-        "تعديل الكمية بيسجل تسوية مخزون: الفرق بيتحسب بسعر الشراء وبيترحّل على حساب المخزون مقابل تكلفة المبيعات (فرق جرد).\n"
-        + "تحب نكمل؟",
-      );
+      const approved = await confirmAction({
+        title: "تأكيد تسوية المخزون",
+        message:
+          "تعديل الكمية بيسجل تسوية مخزون: الفرق بيتحسب بسعر الشراء وبيترحّل على حساب المخزون مقابل تكلفة المبيعات (فرق جرد).\n"
+          + "تحب نكمل؟",
+        confirmLabel: "أيوه، كمّل",
+        cancelLabel: "إلغاء",
+      });
       if (!approved) return;
       confirmStockAdjustment = true;
     }
