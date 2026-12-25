@@ -119,7 +119,16 @@ async function discover() {
   // footprint that would otherwise sit in the list pointing at nothing.
   const reversalCandidates = await prisma.treasuryTransaction.findMany({
     where: { reversedTransactionId: { not: null } },
-    select: { id: true, voucherNumber: true, amount: true, direction: true, description: true, reversedTransactionId: true, isDeleted: true },
+    select: {
+      id: true,
+      voucherNumber: true,
+      amount: true,
+      direction: true,
+      description: true,
+      reversedTransactionId: true,
+      isDeleted: true,
+      company: { select: { name: true } },
+    },
   });
   const knownIds = new Set(vouchers.map((v) => v.id));
   const existingTargets = new Set(
@@ -147,8 +156,19 @@ async function discover() {
     }
     return false;
   };
+  // Held back by the owner until the database reviewer answers: this voucher is
+  // the one that closes the treasury balance in the books, so it is not removed
+  // on an inference about a missing source.
+  // Held back by the owner until the database reviewer answers: this number is
+  // the voucher that closes the treasury balance in the books, so it is not
+  // removed on an inference about a missing source — in any company.
+  const HELD_BACK: { voucherNumber: string; reason: string }[] = [
+    { voucherNumber: "PAY-2026-0006", reason: "مراجعة الداتابيز لم تقرر بعد — بيقفل رصيد الخزينة في الدفاتر" },
+  ];
+  const heldBack = candidates.filter((r) => HELD_BACK.some((h) => h.voucherNumber === r.voucherNumber));
   const orphanReversals: typeof candidates = [];
   for (const r of candidates) {
+    if (heldBack.includes(r)) continue;
     if (await namedDocAlive(r.description)) continue;
     orphanReversals.push(r);
   }
@@ -169,6 +189,15 @@ async function discover() {
     ...(workshopBook ? [workshopBook.id] : []),
     ...payrollRuns.map((r) => r.id),
   ];
+  // The owner holds a number back; it leaves the list even when an older rule
+  // already matched it by description.
+  const HELD_NUMBERS = ["PAY-2026-0006"];
+  const heldFromBase = vouchers.filter((v) => HELD_NUMBERS.includes(v.voucherNumber));
+  for (const v of heldFromBase) {
+    const index = vouchers.indexOf(v);
+    if (index >= 0) vouchers.splice(index, 1);
+  }
+
   const journal = await prisma.journalEntry.findMany({
     where: {
       OR: [
@@ -299,7 +328,7 @@ async function discover() {
     });
   }
 
-  return { workshopBook, customers, suppliers, products, orders, purchases, expenses, payments, vouchers, orphan, journal, orphanPairs, payrollRuns, zeroStock };
+  return { heldBack: [...heldBack, ...heldFromBase], workshopBook, customers, suppliers, products, orders, purchases, expenses, payments, vouchers, orphan, journal, orphanPairs, payrollRuns, zeroStock };
 }
 
 /**
@@ -366,6 +395,7 @@ async function main() {
   line("customer payments", found.payments.map((r) => `${r.id} ${money(Number(r.amount))} ${r.notes ?? ""}`));
   line("treasury vouchers", found.vouchers.map((r) => `${r.voucherNumber} ${r.direction} ${money(Number(r.amount))} ${r.description}${r.reversedTransactionId ? " [عكس]" : ""}${r.isDeleted ? " [محذوف]" : ""}`));
   line("orphan reversal vouchers (their reversed voucher is gone or being purged)", found.vouchers.filter((r) => r.reversedTransactionId).map((r) => `${r.voucherNumber} ${r.description}`));
+  line("held back by the owner — NOT removed", found.heldBack.map((r) => `${r.voucherNumber} ${r.company?.name ?? "—"} ${r.description}${"reason" in r ? ` (${r.reason})` : " (held by number)"}`));
   line("orphan entry + correction", found.orphan.map((r) => `${r.entryNumber} ${r.referenceType}`));
   line(
     "payroll runs (never locked, never paid)",
