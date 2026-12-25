@@ -146,7 +146,9 @@ const navGroups: NavGroup[] = [
     items: [
       // Each report gets its own icon: the icon rail shows only this group, and
       // nine identical bar-chart icons read as one broken block.
-      { key: "navigation.reports", href: "/reports", icon: BarChart3, page: "reports" },
+      // The header above already reads «التقارير»: the first row says what it
+      // opens instead of repeating the word twice in a row.
+      { key: "navigation.allReports", href: "/reports", icon: BarChart3, page: "reports" },
       { key: "navigation.reportContracts", href: "/reports/contracts", icon: Receipt, page: "reports" },
       { key: "navigation.reportEngineers", href: "/reports/engineers", icon: Wrench, page: "reports" },
       { key: "navigation.reportCash", href: "/reports/cash", icon: Wallet, page: "reports" },
