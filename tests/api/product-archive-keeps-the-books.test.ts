@@ -92,10 +92,24 @@ describe("D4: archiving a product with stock on hand", () => {
     );
   });
 
-  it("refuses the same archive from the edit screen («نشط = لا»)", async () => {
+  it("refuses the archive from the list's active/inactive toggle, and logs it", async () => {
+    // The toggle is a PUT with isActive:false — the door the tester actually
+    // used. Its refusal has to reach the change log like the delete one does.
     const res = await PUT(put({ isActive: false }), params);
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe("PRODUCT_HAS_STOCK");
+    expect(mocks.recordAudit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ entity: "Product", entityId: "p1", action: "DELETE_REFUSED" }),
+    );
+    expect(mocks.prisma.product.update).not.toHaveBeenCalled();
+  });
+
+  it("sends the reader to a place that exists in the product", async () => {
+    const body = await (await DELETE(del(), params)).json();
+    // «الأرصدة الافتتاحية» has no sidebar entry: it is the button on «دليل الحسابات».
+    expect(body.error).toContain("دليل الحسابات");
+    expect(body.error).toContain("الأرصدة الافتتاحية");
   });
 
   it("allows the archive once the stock is off the shelf", async () => {

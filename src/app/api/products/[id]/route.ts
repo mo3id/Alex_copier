@@ -150,6 +150,20 @@ async function PUT__raw(
     if (data.isActive === false && existing.isActive !== false) {
       const onHand = await stockOnHand(id);
       if (Math.abs(onHand) > 0.0005) {
+        // The list's active/inactive toggle is the archive door most people
+        // use, so this refusal has to reach the change log the same way the
+        // delete one does: a refused archive nobody can find in the log is how
+        // «ضغطت ومفيش أي أثر» starts.
+        claimAudit("Product");
+        await auditTransaction(async (tx) => {
+          await recordAudit(tx, {
+            entity: "Product",
+            entityId: id,
+            action: "DELETE_REFUSED",
+            before: existing,
+            after: { ...existing, refusalReason: stockBlocksArchiveMessage(existing.name, onHand), stockOnHand: onHand },
+          });
+        });
         return NextResponse.json(
           { error: stockBlocksArchiveMessage(existing.name, onHand), code: "PRODUCT_HAS_STOCK", stockOnHand: onHand },
           { status: 409 },
@@ -314,7 +328,10 @@ async function stockOnHand(productId: string): Promise<number> {
 }
 
 function stockBlocksArchiveMessage(name: string, quantity: number): string {
-  return `الصنف «${name}» عليه ${quantity} في المخزون وقيد رصيد افتتاحي في الدفاتر. الأرشفة مش هتمسح الاتنين، فالحفظ مرفوض: صفّر الكمية بتسوية مخزون (أو بيعها)، أو اعكس الرصيد الافتتاحي من شاشة «الأرصدة الافتتاحية»، وبعدها أرشف الصنف.`;
+  // The opening-balances screen has no sidebar entry of its own: it is the
+  // button on «دليل الحسابات». Sending an accountant to a screen they cannot
+  // find is the same as sending them nowhere.
+  return `الصنف «${name}» عليه ${quantity} في المخزون وقيد رصيد افتتاحي في الدفاتر. الأرشفة مش هتمسح الاتنين، فالحفظ مرفوض: صفّر الكمية بتسوية مخزون (أو بيعها)، أو اعكس الرصيد الافتتاحي من «دليل الحسابات» ← زر «الأرصدة الافتتاحية»، وبعدها أرشف الصنف.`;
 }
 
 async function DELETE__raw(
