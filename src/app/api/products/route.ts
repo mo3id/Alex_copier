@@ -1,6 +1,7 @@
 import { parseMinStock } from "@/lib/stock-level";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
+import { orderByOf, resolveSort } from "@/lib/list-sort";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { duplicateProductMessage, findProductWithSameName } from "@/lib/product-uniqueness";
@@ -61,6 +62,9 @@ function extractPricingTiers(body: Record<string, unknown>): Record<string, numb
   return tiers;
 }
 
+/** The columns the product list can be ordered by. */
+const PRODUCT_SORT_FIELDS = ["name", "sku", "purchasePrice", "createdAt"] as const;
+
 async function GET__raw(request: Request) {
   try {
     const user = await requirePageAccess("products");
@@ -76,6 +80,14 @@ async function GET__raw(request: Request) {
     const tradeInOnly = urlParams.get("tradeIn") === "true";
     const requestedCompanyId = urlParams.get("companyId");
     const scopedCompanyId = companyScopeFilter(user as CompanyScopedActor, requestedCompanyId);
+    const sort = resolveSort(urlParams, PRODUCT_SORT_FIELDS, { field: "name", dir: "asc" });
+    const orderBy = orderByOf(sort, {
+      name: { name: "asc" },
+      sku: { sku: "asc" },
+      purchasePrice: { purchasePrice: "asc" },
+      createdAt: { createdAt: "desc" },
+    });
+
     const products = await prisma.product.findMany({
       where: {
         ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
@@ -89,7 +101,9 @@ async function GET__raw(request: Request) {
         ...(tradeInOnly ? { isTradeIn: true } : {}),
       },
       include: { company: true },
-      orderBy: { name: "asc" },
+      // The order travels with the request; only a column this list offers is
+      // accepted, and the default stays alphabetical.
+      orderBy: [orderBy, { id: "asc" }],
     });
     return NextResponse.json(products);
   } catch (error) {

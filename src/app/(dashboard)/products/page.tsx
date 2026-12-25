@@ -1,5 +1,6 @@
 "use client";
 
+import SortableTh from "@/components/SortableTh";
 import { useEffect, useMemo, useState } from "react";
 import { successMessage } from "@/lib/success-message";
 import Link from "next/link";
@@ -120,13 +121,15 @@ export default function ProductsPage() {
   const [error, setError] = useState("");
   const [viewProduct, setViewProduct] = useState<Product | null>(null);
   const [page, setPage] = useState(1);
+  // The order the whole catalogue is read in; alphabetical to start with.
+  const [sort, setSort] = useState<{ field: string; dir: "asc" | "desc" }>({ field: "name", dir: "asc" });
   const PAGE_SIZE = 25;
 
   const fetchData = async () => {
     try {
       // ?all=true — admins manage inactive products here too.
       const [pRes, cRes, inventoryRes] = await Promise.all([
-        fetch("/api/products?all=true", { cache: "no-store" }),
+        fetch(`/api/products?all=true&sort=${encodeURIComponent(sort.field)}&dir=${sort.dir}`, { cache: "no-store" }),
         fetch("/api/companies", { cache: "no-store" }),
         fetch("/api/inventory?catalog=true", { cache: "no-store" }),
       ]);
@@ -167,8 +170,10 @@ export default function ProductsPage() {
   };
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    void fetchData();
+    // A new order is a new request: the catalogue is ordered on the server.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sort.field, sort.dir]);
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["products", "inventory", "sales", "purchases", "returns", "warehouses"]);
 
   useAutoAddForm(() => setShowForm(true));
@@ -597,6 +602,8 @@ export default function ProductsPage() {
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row md:items-center md:flex-wrap">
           <div className="w-full md:w-80 md:flex-none">
             <SearchInput value={search} onChange={setSearch} placeholder={`${t("common.search")} ${t("products.title")}`} />
+            {/* A filtered list has to say how much it found. */}
+            <span className="mt-1 block text-xs font-medium text-slate-500">{t("ui.p1Results", { p1: filtered.length })}</span>
           </div>
           <FilterSelect value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1); }} options={[{ value: "SPARE_PART", label: t("products.sparePart") }, { value: "MACHINE", label: t("products.machine") }]} allLabel={`${t("products.type")} — ${t("common.all")}`} className="md:w-44" />
           <FilterSelect value={activeFilter} onChange={(v) => { setActiveFilter(v); setPage(1); }} options={[{ value: "true", label: t("common.active") }, { value: "false", label: t("common.inactive") }]} allLabel={`${t("common.status")} — ${t("common.all")}`} className="md:w-36" />
@@ -613,11 +620,11 @@ export default function ProductsPage() {
           <table className="w-full min-w-[860px]">
             <thead className="bg-slate-50">
               <tr>
-                <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("products.name")}</th>
+                <SortableTh label={t("products.name")} field="name" current={sort} className="px-4 py-3 text-start text-sm font-semibold text-slate-600" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "name", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("products.type")}</th>
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("warehouses.company")}</th>
-                <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">SKU</th>
-                <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("products.purchasePrice")}</th>
+                <SortableTh label={t("products.sku")} field="sku" current={sort} className="px-4 py-3 text-start text-sm font-semibold text-slate-600" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "sku", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
+                <SortableTh label={t("products.purchasePrice")} field="purchasePrice" current={sort} className="px-4 py-3 text-start text-sm font-semibold text-slate-600" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "purchasePrice", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("ui.availableQuantityAllWarehouses")}</th>
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("common.status")}</th>
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("common.actions")}</th>
