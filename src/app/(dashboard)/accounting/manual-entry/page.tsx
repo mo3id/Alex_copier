@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { successMessage } from "@/lib/success-message";
 import { formatNumberAr } from "@/lib/format-number";
 import { SectionIcon } from "@/components/design/PageSurface";
@@ -36,6 +36,7 @@ export default function ManualEntryPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<{ entryNumber: string; description: string } | null>(null);
+  const reasonRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetch("/api/companies", { cache: "no-store" })
@@ -68,12 +69,32 @@ export default function ManualEntryPage() {
 
   const filled = rows.filter((row) => row.accountId && (Number(row.debit) || Number(row.credit)));
   const balanced = totals.debit > 0 && Math.abs(totals.difference) < 0.005;
-  const canSave = Boolean(companyId && date && reason.trim().length >= 5 && filled.length >= 2 && balanced);
 
   const update = (index: number, patch: Partial<Row>) =>
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
   const save = async () => {
+    // A disabled button says nothing: the reader clicks «حفظ القيد» and the
+    // screen does not move, so they cannot tell what is missing. Every refusal
+    // now names the field and puts the cursor in it.
+    if (!reason.trim()) {
+      setError("البيان مطلوب — اكتب سبب القيد (5 حروف على الأقل) قبل الحفظ.");
+      reasonRef.current?.focus();
+      return;
+    }
+    if (reason.trim().length < 5) {
+      setError("البيان قصير — لازم 5 حروف على الأقل تشرح سبب القيد.");
+      reasonRef.current?.focus();
+      return;
+    }
+    if (filled.length < 2) {
+      setError("القيد محتاج سطرين على الأقل: حساب ومبلغ في كل سطر.");
+      return;
+    }
+    if (!balanced) {
+      setError(`القيد غير متوازن — المدين ${formatNumberAr(totals.debit)} والدائن ${formatNumberAr(totals.credit)}. لازم يتساووا قبل الحفظ.`);
+      return;
+    }
     setSaving(true);
     setError("");
     setSaved(null);
@@ -142,8 +163,10 @@ export default function ManualEntryPage() {
           />
         </label>
         <label className="text-sm">
-          سبب القيد (إلزامي)
+          البيان — سبب القيد (إلزامي)
           <input
+            ref={reasonRef}
+            aria-invalid={error.startsWith("البيان") ? true : undefined}
             className="mt-1 w-full rounded-lg border p-2"
             value={reason}
             onChange={(event) => setReason(event.target.value)}
@@ -227,7 +250,7 @@ export default function ManualEntryPage() {
         <button
           type="button"
           className="rounded-lg bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50"
-          disabled={!canSave || saving}
+          disabled={saving}
           onClick={save}
         >
           {saving ? "جاري الحفظ..." : "حفظ القيد"}
