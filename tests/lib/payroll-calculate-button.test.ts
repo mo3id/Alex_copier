@@ -14,6 +14,14 @@ import path from "node:path";
 const page = fs.readFileSync(path.join(process.cwd(), "src/app/(dashboard)/hr/payroll/page.tsx"), "utf8");
 
 describe("the payroll calculation button", () => {
+  it("sends the request from the click, not only through the form's submit", () => {
+    // A capture-phase submit listener elsewhere in the app can preventDefault
+    // and stopPropagation before React's onSubmit runs: a click handler cannot
+    // be swallowed that way.
+    expect(page).toContain('type="button"');
+    expect(page).toContain("onClick={() => void handleCalculatePayroll()}");
+  });
+
   it("is disabled by its own state, not by a transition that can stick", () => {
     expect(page).toContain("const [calculating, setCalculating] = useState(false);");
     expect(page).toContain("disabled={calculating}");

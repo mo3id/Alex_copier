@@ -1,5 +1,6 @@
 "use client";
 
+import { payrollCalcGuardKey } from "@/lib/hr/payroll-calc-guard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { SectionIcon } from "@/components/design/PageSurface";
@@ -658,17 +659,19 @@ export default function ComprehensivePayrollPage() {
     };
   }, [showCalcModal, showOffCycle, companyOptions.length]);
 
-  const handleCalculatePayroll = async (e: React.FormEvent) => {
-    e.preventDefault();
-    // A blank company used to fall back to the actor's home company on the
-    // server, so a run could land on a real company while the screen said
-    // "all available companies". When the user can pick, they must pick.
-    if (companyOptions.length > 1 && !calcCompanyId) {
-      toastError(t("ui.chooseTheCompanyWhosePayroll"));
-      return;
-    }
-    if (calcScopeType !== "MONTHLY" && !calcScopeId) {
-      toastError(calcScopeType === "DEPT" ? t("ui.chooseTheDepartment") : t("ui.chooseTheEmployee"));
+  const handleCalculatePayroll = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    // Every reason to stop is a named message, and the list of reasons lives in
+    // one tested place instead of inside the click handler: a stop without a
+    // message is the same to the reader as a button that does nothing.
+    const guardKey = payrollCalcGuardKey({
+      companyCount: companyOptions.length,
+      companyId: calcCompanyId,
+      scopeType: calcScopeType,
+      scopeId: calcScopeId,
+    });
+    if (guardKey) {
+      toastError(t(guardKey));
       return;
     }
     const scope = calcScopeType === "MONTHLY" ? undefined : `${calcScopeType}:${calcScopeId}`;
@@ -1603,23 +1606,27 @@ export default function ComprehensivePayrollPage() {
       {/* ───────────────────────────────────────────── */}
       {activeTab === "runs" && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
+          {/* On a phone the three actions used to share one row with the heading:
+              "كشف استثنائي" was clipped off the edge and "احتساب كشف جديد" was
+              squeezed into three lines. The heading now keeps its own line and
+              each action takes the full width below it. */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-              <Calculator size={20} className="text-blue-600" />
+              <Calculator size={20} className="shrink-0 text-blue-600" />
               {t("ui.runsAndMonthlyPayrollSheets")}
             </h2>
-            <div className="flex items-center gap-2">
-              <RefreshButton onRefresh={fetchRuns} refreshing={loadingRuns} />
+            <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:items-center">
+              <RefreshButton onRefresh={fetchRuns} refreshing={loadingRuns} className="w-full justify-center sm:w-auto" />
               <button
                 onClick={() => setShowCalcModal(true)}
-                className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm"
+                className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 sm:w-auto"
               >
                 <Calculator size={18} className="shrink-0" />
                 {t("ui.calculateANewRun")}
               </button>
               <button
                 onClick={openOffCycle}
-                className="inline-flex items-center gap-2 bg-white hover:bg-gray-50 text-blue-700 border border-blue-200 font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm"
+                className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-blue-200 bg-white px-4 py-2.5 text-sm font-medium text-blue-700 shadow-sm transition-colors hover:bg-gray-50 sm:w-auto"
               >
                 <Calculator size={18} className="shrink-0" />
                 {t("ui.exceptionalRun")}
@@ -2971,7 +2978,13 @@ export default function ComprehensivePayrollPage() {
               {t("ui.cancel")}
             </button>
             <button
-              type="submit"
+              // Not type="submit": a capture-phase submit listener elsewhere in
+              // the app can preventDefault and stopPropagation before React's
+              // onSubmit runs, and then the click reaches nothing at all. The
+              // click is wired straight to the handler; Enter still submits the
+              // form through onSubmit.
+              type="button"
+              onClick={() => void handleCalculatePayroll()}
               disabled={calculating}
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-sm disabled:opacity-60"
             >

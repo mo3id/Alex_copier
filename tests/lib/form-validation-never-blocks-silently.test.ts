@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+
+/**
+ * التحقق ما يبلعش الضغطة.
+ *
+ * A capture-phase submit listener walks the form and stops the save when a
+ * field is invalid. If the offending field is hidden behind a closed section or
+ * a step, the reader sees a button that does nothing at all — no request, no
+ * message. The validator now skips what nobody can see, and brings the field it
+ * refuses on into view.
+ */
+const validator = fs.readFileSync(path.join(process.cwd(), "src/components/ArabicFormValidation.tsx"), "utf8");
+
+describe("the global form validation", () => {
+  it("does not block a save on a field nobody can see", () => {
+    expect(validator).toContain("if (field.getClientRects().length === 0) continue;");
+  });
+
+  it("brings the refused field and its message into view", () => {
+    expect(validator).toContain('invalid[0].scrollIntoView({ block: "center", behavior: "smooth" });');
+    expect(validator).toContain("invalid[0].focus({ preventScroll: true });");
+  });
+
+  it("still stops the save and names the field", () => {
+    expect(validator).toContain("event.preventDefault();");
+    expect(validator).toContain("event.stopPropagation();");
+  });
+});

@@ -92,12 +92,20 @@ export default function ArabicFormValidation() {
       if (!(form instanceof HTMLFormElement)) return;
       const invalid: ValidatableControl[] = [];
       for (const field of Array.from(form.querySelectorAll<ValidatableControl>(CONTROL_SELECTOR))) {
+        // A field nobody can see cannot be filled in, and blocking the save on
+        // it leaves the reader pressing a button that does nothing: the message
+        // lands next to a control that is hidden behind a step or a closed
+        // section. Hidden controls are skipped.
+        if (field.getClientRects().length === 0) continue;
         if (!validateControl(field)) invalid.push(field);
       }
       if (invalid.length) {
         event.preventDefault();
         event.stopPropagation();
-        invalid[0].focus();
+        // The message sits under the field: scroll it into view, or the reader
+        // sees a form that simply refused to save.
+        invalid[0].scrollIntoView({ block: "center", behavior: "smooth" });
+        invalid[0].focus({ preventScroll: true });
       }
     };
     const onInput = (event: Event) => {
