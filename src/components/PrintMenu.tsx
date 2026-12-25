@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "@/i18n/context";
 import type { InvoicePrintType } from "@/lib/print-document";
-import { FileText, Printer, Receipt } from "lucide-react";
+import { ChevronDown, FileText, Printer, Receipt } from "lucide-react";
 
 const FORMATS = [
   { format: "invoice", labelAr: "فاتورة A4", labelEn: "A4 Invoice" },
@@ -67,6 +67,10 @@ export default function PrintMenu({ type, id }: { type: InvoicePrintType; id: st
         className="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2.5 py-2 text-xs font-medium text-green-700 hover:bg-green-100 disabled:opacity-50">
         <Printer size={14} />
         <span>{t("common.print")}</span>
+        {/* A caret says the button opens a list of formats. Without it the
+            control read as a plain print button, and the moment between the
+            click and the list looked like a click that did nothing. */}
+        <ChevronDown size={12} aria-hidden="true" className={pos ? "rotate-180 transition-transform" : "transition-transform"} />
       </button>
       {pos && createPortal(
         <div ref={menu} role="menu" dir={dir} style={pos} className="fixed z-[100] w-[168px] rounded-xl border border-gray-200 bg-white py-1 shadow-xl">
