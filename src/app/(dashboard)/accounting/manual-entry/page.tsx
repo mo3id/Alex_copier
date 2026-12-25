@@ -38,13 +38,54 @@ export default function ManualEntryPage() {
   const [saved, setSaved] = useState<{ entryNumber: string; description: string } | null>(null);
   const reasonRef = useRef<HTMLInputElement>(null);
 
+  // A reversing entry: the journal sends the reader here with the entry it wants
+  // reversed. The same accounts come back with the debit and the credit swapped,
+  // so the correction is one click and the original stays untouched.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reverseId = params.get("reverse");
+    if (!reverseId) return;
+    const company = params.get("company");
+    if (company) setCompanyId(company);
+    const query = new URLSearchParams({ entryId: reverseId });
+    if (company) query.set("companyId", company);
+    fetch(`/api/accounting/journal?${query.toString()}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => {
+        const entry = data?.entry as
+          | { entryNumber?: string; description?: string; date?: string; items?: { accountId: string; debit: number; credit: number }[] }
+          | undefined;
+        if (!entry?.items?.length) {
+          setError("تعذر تحميل القيد المطلوب عكسه.");
+          return;
+        }
+        setRows(
+          entry.items.map((line) => {
+            rowCounter += 1;
+            return {
+              rowId: `entry-line-${rowCounter}`,
+              accountId: line.accountId,
+              // Swapped on purpose: the reversal debits what was credited.
+              debit: Number(line.credit) ? String(line.credit) : "",
+              credit: Number(line.debit) ? String(line.debit) : "",
+            };
+          }),
+        );
+        setReason(`عكس القيد ${entry.entryNumber ?? ""}${entry.description ? ` — ${entry.description}` : ""}`.slice(0, 180));
+        if (entry.date) setDate(String(entry.date).slice(0, 10));
+      })
+      .catch(() => setError("تعذر تحميل القيد المطلوب عكسه."));
+  }, []);
+
   useEffect(() => {
     fetch("/api/companies", { cache: "no-store" })
       .then((r) => r.json())
       .then((data) => {
         const list: CompanyOption[] = Array.isArray(data) ? data : data.companies || [];
         setCompanies(list);
-        if (list.length > 0) setCompanyId(list[0].id);
+        // A reversing entry arrives with its company already chosen; the default
+        // must not overwrite it.
+        if (list.length > 0) setCompanyId((current) => current || list[0].id);
       })
       .catch(() => setError("تعذر تحميل الشركات"));
   }, []);

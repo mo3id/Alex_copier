@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Printer, FileSpreadsheet, FileText, X, Plus } from "lucide-react";
+import { Printer, FileSpreadsheet, FileText, X, Plus, Undo2 } from "lucide-react";
 import Pagination from "@/components/Pagination";
 import { formatNumberAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
@@ -535,6 +535,16 @@ export default function JournalPage() {
                   >
                     <FileText size={13} /> تفاصيل القيد
                   </button>
+                  {/* A journal entry is never edited or deleted: the correction
+                      is a reversing entry. The screen opens filled with the same
+                      accounts and the debit and credit swapped. */}
+                  <a
+                    href={`/accounting/manual-entry?reverse=${encodeURIComponent(entry.id)}${companyId ? `&company=${encodeURIComponent(companyId)}` : ""}`}
+                    className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-xs font-medium text-sky-700 hover:bg-sky-100"
+                    title="قيد عكسي"
+                  >
+                    <Undo2 size={13} /> قيد عكسي
+                  </a>
                 </span>
               </div>
               <table className="w-full text-sm">
