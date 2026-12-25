@@ -278,31 +278,14 @@ async function POST__raw(request: Request) {
         });
       }
 
-      // تصريف المخزون من مستودع شركة الوجهة (نفس الوحدات المُستلمة داخليًا)
-      // ملاحظة: الرصيد الهدف زاد للتو بحركة INTER_COMPANY_IN، لذلك هذا الحارس
-      // تحقّق سلامة وليس فحص توفر — نقص هنا يعني خللاً في الحركات لا عجز مخزون.
-      // ولهذا لا تُطبَّق عليه سياسة الرصيد السالب إطلاقًا.
+      // The units the destination received STAY with it.
+      //
+      // This loop used to sell them straight back out of the destination in the
+      // same breath, so the buying company ended up with a purchase invoice and
+      // a stock row of 0: the unit vanished from the system (the seller went 1
+      // to 0 and the buyer showed 0). An internal sale moves ownership between
+      // two companies; the buyer must hold what it bought.
       for (const item of items as InterItem[]) {
-        const tgt = await tx.warehouseInventory.findUnique({
-          where: { warehouseId_productId: { warehouseId: targetWarehouse.id, productId: item.productId } },
-        });
-        if (!tgt || tgt.quantity < item.quantity) {
-          throw new Error(`INSUFFICIENT_STOCK:${item.productId}`);
-        }
-        await tx.warehouseInventory.update({
-          where: { warehouseId_productId: { warehouseId: targetWarehouse.id, productId: item.productId } },
-          data: { quantity: tgt.quantity - item.quantity },
-        });
-        await tx.stockMovement.create({
-          data: {
-            warehouseId: targetWarehouse.id,
-            productId: item.productId,
-            quantity: item.quantity,
-            movementType: "SALE_OUT",
-            referenceId: order.id,
-            notes: `بيع داخلي للعميل — ${order.id}`,
-          },
-        });
         await tx.salesOrderItem.create({
           data: {
             salesOrderId: order.id,

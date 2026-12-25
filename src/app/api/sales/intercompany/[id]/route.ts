@@ -324,7 +324,9 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
           // عكس حركة خصم لا يجب أن يُسقط الرصيد تحت الصفر — يُرفض وقد تُرجَّع العملية كلها.
           throw new Error(`INSUFFICIENT_STOCK:${m.productId}`);
         }
-        if (inv) {
+        if (inv && newQty === 0 && !addsBack) {
+          await tx.warehouseInventory.delete({ where: { warehouseId_productId: { warehouseId: m.warehouseId, productId: m.productId } } });
+        } else if (inv) {
           await tx.warehouseInventory.update({
             where: { warehouseId_productId: { warehouseId: m.warehouseId, productId: m.productId } },
             data: { quantity: newQty },
@@ -451,30 +453,11 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
         });
       }
 
-      // تصريف المخزون من شركة الوجهة للعميل
-      // الرصيد الهدف زاد للتو بحركة INTER_COMPANY_IN، فهذا تحقق سلامة لا فحص
-      // توفر، ولا تُطبَّق عليه سياسة الرصيد السالب إطلاقًا.
+      // The destination keeps what it received: an internal sale moves ownership
+      // between the two companies, so the buying company holds the units. Selling
+      // them out again in the same breath left it with a purchase invoice and a
+      // stock row of 0.
       for (const item of items as InterItem[]) {
-        const tgt = await tx.warehouseInventory.findUnique({
-          where: { warehouseId_productId: { warehouseId: targetWarehouse.id, productId: item.productId } },
-        });
-        if (!tgt || tgt.quantity < item.quantity) {
-          throw new Error(`INSUFFICIENT_STOCK:${item.productId}`);
-        }
-        await tx.warehouseInventory.update({
-          where: { warehouseId_productId: { warehouseId: targetWarehouse.id, productId: item.productId } },
-          data: { quantity: tgt.quantity - item.quantity },
-        });
-        await tx.stockMovement.create({
-          data: {
-            warehouseId: targetWarehouse.id,
-            productId: item.productId,
-            quantity: item.quantity,
-            movementType: "SALE_OUT",
-            referenceId: orderId,
-            notes: `بيع داخلي للعميل — ${orderId}`,
-          },
-        });
         await tx.salesOrderItem.create({
           data: {
             salesOrderId: orderId,
@@ -762,7 +745,12 @@ async function DELETE__raw(_request: Request, { params }: { params: Promise<{ id
         const base = inv?.quantity ?? 0;
         const newQty = addsBack(m.movementType) ? base + m.quantity : base - m.quantity;
         if (newQty < 0) throw new Error(`INSUFFICIENT_STOCK:${m.productId}`);
-        if (inv) {
+        if (inv && newQty === 0 && !addsBack(m.movementType)) {
+          // A row left at exactly zero by this reversal is the document's own
+          // footprint, not history: the buyer kept an empty line where the unit
+          // used to be. It goes with the document.
+          await tx.warehouseInventory.delete({ where: { warehouseId_productId: { warehouseId: m.warehouseId, productId: m.productId } } });
+        } else if (inv) {
           await tx.warehouseInventory.update({
             where: { warehouseId_productId: { warehouseId: m.warehouseId, productId: m.productId } },
             data: { quantity: newQty },

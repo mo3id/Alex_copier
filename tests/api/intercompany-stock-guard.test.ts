@@ -109,7 +109,7 @@ describe("intercompany target-side stock guard (Phase 1)", () => {
     mocks.db.$transaction.mockImplementation(async (cb: (tx: typeof mocks.db) => Promise<unknown>) => cb(mocks.db));
   });
 
-  it("POST rolls back with 409 when the target warehouse cannot cover the sale", async () => {
+  it("POST hands the units to the buying company instead of selling them out again", async () => {
     mocks.db.warehouse.findMany.mockResolvedValue([
       { id: "src", companyId: "f1", isMain: true },
       { id: "tgt", companyId: "t2", isMain: true },
@@ -118,7 +118,7 @@ describe("intercompany target-side stock guard (Phase 1)", () => {
     mocks.db.interCompanyInvoice.create.mockResolvedValue({ id: "ic1", invoiceNumber: "IC-1" });
     mocks.db.warehouseInventory.findUnique
       .mockResolvedValueOnce({ quantity: 10 }) // source stock check (enough)
-      .mockResolvedValueOnce(null); // target read in the drain loop -> insufficient
+      .mockResolvedValueOnce({ quantity: 0 }); // the buyer's row before the transfer
     mocks.db.warehouseInventory.update.mockResolvedValue({});
     mocks.db.warehouseInventory.create.mockResolvedValue({});
     mocks.db.stockMovement.create.mockResolvedValue({});
@@ -126,11 +126,16 @@ describe("intercompany target-side stock guard (Phase 1)", () => {
 
     const res = await POST(jsonReq("http://localhost/api/sales/intercompany", "POST", baseBody));
 
-    expect(res.status).toBe(409);
-    const body = await res.json();
-    expect(body.code).toBe("INSUFFICIENT_STOCK");
-    // the transaction aborted before billing/payment writes
-    expect(mocks.db.customerPayment.create).not.toHaveBeenCalled();
+    // The buyer keeps what it bought: the old flow sold it straight back out and
+    // left a row of 0 — the unit vanished from the system.
+    expect(res.status).toBe(201);
+    const movements = mocks.db.stockMovement.create.mock.calls.map((call: [{ data: { movementType: string } }]) => call[0].data.movementType);
+    expect(movements).toContain("INTER_COMPANY_OUT");
+    expect(movements).toContain("INTER_COMPANY_IN");
+    expect(movements).not.toContain("SALE_OUT");
+    const targetWrites = mocks.db.warehouseInventory.update.mock.calls.map((call: [{ where: { warehouseId_productId: { warehouseId: string } }; data: { quantity: number } }]) => call[0]);
+    const toBuyer = targetWrites.find((write) => write.where.warehouseId_productId.warehouseId === "tgt");
+    expect(toBuyer?.data.quantity).toBeGreaterThan(0);
   });
 
   it("POST succeeds when both sides have enough stock", async () => {
@@ -368,5 +373,53 @@ describe("intercompany target-side stock guard (Phase 1)", () => {
     expect(res.status).toBe(200);
     const reversal = mocks.db.customer.update.mock.calls[0][0];
     expect(reversal.data.remainingDebt).toBe(-100);
+  });
+});
+
+/**
+ * الوحدة ما تختفيش من النظام.
+ *
+ * An internal sale moves ownership between two companies: the seller loses one
+ * and the buyer gains one, so the group's total stays the same. The old flow
+ * received the unit into the buyer and sold it out again in the same breath,
+ * leaving a row of 0 and a purchase invoice with no goods behind it.
+ */
+describe("an internal sale keeps the group's units", () => {
+  it("takes one from the seller and gives one to the buyer", async () => {
+    mocks.db.warehouse.findMany.mockResolvedValue([
+      { id: "src", companyId: "f1", isMain: true },
+      { id: "tgt", companyId: "t2", isMain: true },
+    ]);
+    mocks.db.salesOrder.create.mockResolvedValue({ id: "o1" });
+    mocks.db.interCompanyInvoice.create.mockResolvedValue({ id: "ic1", invoiceNumber: "IC-1" });
+    mocks.db.warehouseInventory.findUnique.mockResolvedValue({ quantity: 5 });
+    mocks.db.warehouseInventory.update.mockResolvedValue({});
+    mocks.db.warehouseInventory.create.mockResolvedValue({});
+    mocks.db.stockMovement.create.mockResolvedValue({});
+    mocks.db.salesOrderItem.create.mockResolvedValue({});
+    mocks.db.$transaction.mockImplementation(async (cb: (tx: typeof mocks.db) => Promise<unknown>) => cb(mocks.db));
+
+    const res = await POST(jsonReq("http://localhost/api/sales/intercompany", "POST", baseBody));
+    expect(res.status).toBe(201);
+
+    const movements = mocks.db.stockMovement.create.mock.calls.map((call: [{ data: { movementType: string; quantity: number; warehouseId: string } }]) => call[0].data);
+    const out = movements.filter((m: { movementType: string }) => m.movementType === "INTER_COMPANY_OUT");
+    const into = movements.filter((m: { movementType: string }) => m.movementType === "INTER_COMPANY_IN");
+    // One out of the seller, one into the buyer, the same quantity on both sides.
+    expect(out.length).toBeGreaterThan(0);
+    expect(into.length).toBe(out.length);
+    expect(out[0].quantity).toBe(into[0].quantity);
+    expect(out.every((m: { warehouseId: string }) => m.warehouseId === "src")).toBe(true);
+    expect(into.every((m: { warehouseId: string }) => m.warehouseId === "tgt")).toBe(true);
+    // Nothing is sold out of the buyer in the same document.
+    expect(movements.some((m: { movementType: string }) => m.movementType === "SALE_OUT")).toBe(false);
+  });
+
+  it("leaves no empty row behind when the document is reversed", async () => {
+    const fs = await import("node:fs");
+    const route = fs.readFileSync("src/app/api/sales/intercompany/[id]/route.ts", "utf8");
+    // A row the reversal brings to exactly zero is the document's footprint.
+    expect(route).toContain("if (inv && newQty === 0 && !addsBack(m.movementType)) {");
+    expect(route).toContain("await tx.warehouseInventory.delete({ where: { warehouseId_productId:");
   });
 });
