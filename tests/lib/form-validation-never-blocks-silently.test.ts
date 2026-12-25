@@ -15,7 +15,11 @@ const validator = fs.readFileSync(path.join(process.cwd(), "src/components/Arabi
 
 describe("the global form validation", () => {
   it("does not block a save on a field nobody can see", () => {
-    expect(validator).toContain("if (field.getClientRects().length === 0) continue;");
+    // A hidden mirror, a transparent picker input, a collapsed step: none of
+    // them can be filled in, so none of them may refuse the save.
+    expect(validator).toContain("if (isHiddenControl(field)) continue;");
+    expect(validator).toContain('if (control.getAttribute("aria-hidden") === "true") return true;');
+    expect(validator).toContain("if (control.getClientRects().length === 0) return true;");
   });
 
   it("brings the refused field and its message into view", () => {
