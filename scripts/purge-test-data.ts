@@ -198,6 +198,80 @@ async function discover() {
     if (index >= 0) vouchers.splice(index, 1);
   }
 
+  // A voucher and the voucher that reverses it are one unit: removing half a
+  // pair moves money that never moved. And no treasury may end up somewhere
+  // else than it is now — the boxes stand at zero and must stay there. Both
+  // rules are enforced here, not assumed, so the apply path cannot take a list
+  // that only looked right by number.
+  const allVouchers = await prisma.treasuryTransaction.findMany({
+    select: {
+      id: true, voucherNumber: true, treasuryId: true, direction: true, amount: true, status: true,
+      isDeleted: true, description: true, reversedTransactionId: true,
+      treasury: { select: { name: true } },
+      company: { select: { name: true } },
+    },
+  });
+  const voucherById = new Map(allVouchers.map((v) => [v.id, v]));
+  const voucherSign = (v: { direction: string; amount: number }) => (v.direction === "IN" ? 1 : -1) * Number(v.amount);
+  const boxKey = (v: { treasuryId: string }) => v.treasuryId;
+  const candidateIds = new Set(vouchers.map((v) => v.id));
+  const excludedVouchers: { id: string; voucherNumber: string; company: string; reason: string }[] = [];
+
+  const partnerOf = (v: (typeof allVouchers)[number]) =>
+    v.reversedTransactionId ?? allVouchers.find((other) => other.reversedTransactionId === v.id)?.id ?? null;
+
+  const wholePairs: typeof vouchers = [];
+  for (const v of vouchers) {
+    const full = voucherById.get(v.id);
+    if (!full) continue;
+    // A row already deleted moves no money, so half of it is not half a movement.
+    if (full.isDeleted) {
+      wholePairs.push(v);
+      continue;
+    }
+    const partner = partnerOf(full);
+    if (partner && candidateIds.has(partner)) {
+      wholePairs.push(v);
+      continue;
+    }
+    excludedVouchers.push({
+      id: v.id,
+      voucherNumber: full.voucherNumber,
+      company: full.company?.name ?? "—",
+      reason: "سند ساري وعكسه مش في القايمة — حذفه لوحده بيغيّر رصيد الخزينة",
+    });
+  }
+
+  const balanceOf = (rows: typeof allVouchers) => {
+    const map = new Map<string, number>();
+    for (const v of rows) {
+      const key = boxKey(v);
+      map.set(key, (map.get(key) ?? 0) + (v.isDeleted ? 0 : voucherSign(v)));
+    }
+    return map;
+  };
+  const balancesBefore = balanceOf(allVouchers);
+  const removedSet = new Set(wholePairs.filter((v) => !voucherById.get(v.id)?.isDeleted).map((v) => v.id));
+  const settled = wholePairs.filter((v) => {
+    const full = voucherById.get(v.id);
+    if (!full || full.isDeleted || !removedSet.has(v.id)) return true;
+    const before = balancesBefore.get(boxKey(full)) ?? 0;
+    const after = before - voucherSign(full);
+    if (Math.abs(after) < 0.01) return true;
+    excludedVouchers.push({
+      id: v.id,
+      voucherNumber: full.voucherNumber,
+      company: full.company?.name ?? "—",
+      reason: `حذفه بيخلّي الخزينة «${full.treasury.name}» على ${money(after)} بدل ${money(before)}`,
+    });
+    return false;
+  });
+
+  vouchers.length = 0;
+  vouchers.push(...settled);
+
+  const balancesAfter = balanceOf(allVouchers.filter((v) => !removedSet.has(v.id)));
+
   const journal = await prisma.journalEntry.findMany({
     where: {
       OR: [
@@ -328,7 +402,7 @@ async function discover() {
     });
   }
 
-  return { heldBack: [...heldBack, ...heldFromBase], workshopBook, customers, suppliers, products, orders, purchases, expenses, payments, vouchers, orphan, journal, orphanPairs, payrollRuns, zeroStock };
+  return { excludedVouchers, balancesBefore, balancesAfter, heldBack: [...heldBack, ...heldFromBase], workshopBook, customers, suppliers, products, orders, purchases, expenses, payments, vouchers, orphan, journal, orphanPairs, payrollRuns, zeroStock };
 }
 
 /**
@@ -396,6 +470,8 @@ async function main() {
   line("treasury vouchers", found.vouchers.map((r) => `${r.voucherNumber} ${r.direction} ${money(Number(r.amount))} ${r.description}${r.reversedTransactionId ? " [عكس]" : ""}${r.isDeleted ? " [محذوف]" : ""}`));
   line("orphan reversal vouchers (their reversed voucher is gone or being purged)", found.vouchers.filter((r) => r.reversedTransactionId).map((r) => `${r.voucherNumber} ${r.description}`));
   line("held back by the owner — NOT removed", found.heldBack.map((r) => `${r.voucherNumber} ${r.company?.name ?? "—"} ${r.description}${"reason" in r ? ` (${r.reason})` : " (held by number)"}`));
+  line("vouchers excluded by the pair / balance rule — NOT removed", found.excludedVouchers.map((r) => `${r.voucherNumber} ${r.company} — ${r.reason}`));
+  line("treasury balances before → after", [...found.balancesBefore].map(([box, before]) => `${box} ${money(before)} → ${money(found.balancesAfter.get(box) ?? 0)}`));
   line("orphan entry + correction", found.orphan.map((r) => `${r.entryNumber} ${r.referenceType}`));
   line(
     "payroll runs (never locked, never paid)",
