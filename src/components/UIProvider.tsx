@@ -278,7 +278,17 @@ export default function UIProvider({ children }: { children: ReactNode }) {
     };
   }, [confirmState, gate]);
 
+  const lastToastRef = useRef<{ kind: ToastKind; text: string; at: number }>({ kind: "info", text: "", at: 0 });
   const push = useCallback((kind: ToastKind, message: string, info?: ClientErrorInfo) => {
+    // The same refusal can arrive twice: the screen toasts what the server said,
+    // and the error bus reports the same response. Two identical cards read as
+    // two different problems, so a repeat of what is already on screen is not
+    // shown again.
+    const text = message.trim();
+    if (text && lastToastRef.current.kind === kind && lastToastRef.current.text === text && Date.now() - lastToastRef.current.at < 2500) {
+      return;
+    }
+    lastToastRef.current = { kind, text, at: Date.now() };
     const id = ++nextId.current;
     const errorInfo = kind === "error" ? info ?? latestErrorRef.current ?? undefined : undefined;
     latestErrorRef.current = null;
