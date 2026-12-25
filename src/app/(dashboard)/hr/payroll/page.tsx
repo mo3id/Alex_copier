@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
@@ -282,7 +282,11 @@ export default function ComprehensivePayrollPage() {
   const canDeleteRun = canAct("hrPayroll", "delete");
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
   const askReason = useReasonConfirm();
-  const [isPending, startTransition] = useTransition();
+  // The calculation used to run inside startTransition and the button was
+  // disabled by its isPending: the flag could stay true (or the confirm could
+  // come back false) and the button then did nothing at all — no request, no
+  // message, no run. The state is now set and cleared around the request.
+  const [calculating, setCalculating] = useState(false);
 
   // Active top-level subtab
   const [activeTab, setActiveTab] = useState<"runs" | "loans" | "bonuses" | "settings">("runs");
@@ -691,32 +695,43 @@ export default function ComprehensivePayrollPage() {
         : t("ui.payrollForMonthP1P2", { p1: calcMonth, p2: calcYear, p3: scopeText, p4: companyText }),
       confirmLabel: t("ui.startTheCalculation"),
     });
-    if (!ok) return;
-    startTransition(async () => {
-      try {
-        const res = await fetch("/api/hr/payroll", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "calculate",
-            month: Number(calcMonth),
-            year: Number(calcYear),
-            ...(scope ? { scope } : {}),
-            ...(calcCompanyId ? { companyId: calcCompanyId } : {}),
-          }),
-        });
+    if (!ok) {
+      // A dismissed confirmation is an answer: say so, so the button never looks
+      // dead.
+      toastInfo(t("common.cancelledNotice"));
+      return;
+    }
+    setCalculating(true);
+    try {
+      const res = await fetch("/api/hr/payroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "calculate",
+          month: Number(calcMonth),
+          year: Number(calcYear),
+          ...(scope ? { scope } : {}),
+          ...(calcCompanyId ? { companyId: calcCompanyId } : {}),
+        }),
+      });
 
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || t("ui.failedToCalculateThePayroll"));
-
-        toastSuccess(t("ui.thePayrollRunWasCalculated"));
-        setShowCalcModal(false);
-        notifyDataChanged(["hr", "treasury"]);
-        fetchRuns();
-      } catch (err) {
-        toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        // The server names the reason (a closed month, no employees, missing
+        // settings); it is shown as it comes, never swallowed.
+        toastError(data.error || t("ui.failedToCalculateThePayroll"));
+        return;
       }
-    });
+
+      toastSuccess(t("ui.thePayrollRunWasCalculated"));
+      setShowCalcModal(false);
+      notifyDataChanged(["hr", "treasury"]);
+      await fetchRuns();
+    } catch (err) {
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+    } finally {
+      setCalculating(false);
+    }
   };
 
   const ocPost = async (body: Record<string, unknown>) => {
@@ -2957,10 +2972,10 @@ export default function ComprehensivePayrollPage() {
             </button>
             <button
               type="submit"
-              disabled={isPending}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-sm"
+              disabled={calculating}
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-sm disabled:opacity-60"
             >
-              {isPending ? t("ui.calculating") : t("ui.startTheCalculation")}
+              {calculating ? t("ui.calculating") : t("ui.startTheCalculation")}
             </button>
           </div>
         </form>
