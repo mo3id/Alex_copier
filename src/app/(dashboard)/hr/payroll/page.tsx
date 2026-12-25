@@ -659,7 +659,7 @@ export default function ComprehensivePayrollPage() {
     };
   }, [showCalcModal, showOffCycle, companyOptions.length]);
 
-  const handleCalculatePayroll = async (e?: React.FormEvent) => {
+  const runCalculatePayroll = async (e?: React.FormEvent) => {
     if (e?.defaultPrevented) return;
     e?.preventDefault();
     // Every reason to stop is a named message, and the list of reasons lives in
@@ -735,6 +735,20 @@ export default function ComprehensivePayrollPage() {
       toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     } finally {
       setCalculating(false);
+    }
+  };
+
+  /**
+   * Anything that throws before the request — a guard, a translation, the
+   * confirmation — used to reject this promise, and a rejected click handler is
+   * silence: no request, no message, the dialog stays open. The whole body is
+   * wrapped so a failure of any kind reaches the screen.
+   */
+  const handleCalculatePayroll = async (e?: React.FormEvent) => {
+    try {
+      await runCalculatePayroll(e);
+    } catch (err) {
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     }
   };
 
