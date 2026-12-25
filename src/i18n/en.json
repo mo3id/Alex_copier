@@ -4407,6 +4407,7 @@
     "bank": "Bank",
     "suspended": "Suspended",
     "notLinked": "— not linked —",
+    "cashBoxWithoutAccountWarning": "These cash boxes are not linked to an account: {p1}. A voucher on one of them posts to its company's own cash account 1001 automatically, so the figures are not lost — but linking removes the guesswork when a company has more than one cash account. Linking is organisational: it posts no entry and changes no balance.",
     "noCashBoxesForThisCompany": "No cash boxes for this company.",
     "expenseCategories": "Expense categories",
     "theCategory": "Category",

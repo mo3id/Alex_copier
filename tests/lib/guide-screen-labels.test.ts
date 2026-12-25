@@ -28,8 +28,8 @@ describe("the guides name the screen's own buttons and fields", () => {
     // 105 after the duplicate «expenses» guide was removed (2026-12-24): two
     // guides shared one id, so the page help only ever showed one of them.
     // 106 with «حذف قيد» (2026-12-25), the one documented exception to the
-    // no-deleting-entries rule.
-    expect(covered.length).toBe(106);
+    // no-deleting-entries rule, and 107 with the cash-box account link.
+    expect(covered.length).toBe(107);
     const missing = sections.filter((section) => !guideScreenLabels(section.screens)).map((section) => section.id);
     expect(missing.sort()).toEqual(
       ["common-errors", "delete-confirmation", "hr-dashboard", "numbers-style", "one-action", "screens-reference"].sort(),

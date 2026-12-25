@@ -78,7 +78,11 @@ export async function postTreasuryVoucherJournal(
 
   let cashAccountId = treasury?.accountId ?? null;
   if (!cashAccountId) {
-    // Older treasuries were created before the link existed.
+    // Older treasuries were created before the link existed, and the mapping
+    // screen let a box stay unlinked. The fallback stays: refusing here would
+    // stop a receipt on a box nobody has linked yet, and the company's own 1001
+    // is the account that money belongs to anyway. What changed is the screen:
+    // it says the fallback happens instead of promising a refusal.
     const cash = await tx.account.findFirst({
       where: { companyId: v.companyId, code: "1001", isActive: true },
       select: { id: true },

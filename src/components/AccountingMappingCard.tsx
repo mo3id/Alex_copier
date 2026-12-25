@@ -9,9 +9,13 @@ type Treasury = { id: string; name: string; type: string; isActive: boolean; acc
 type Category = { id: string; name: string; accountId: string | null };
 
 /**
- * The link between cash boxes / expense categories and the ledger. A voucher
- * posts to the account chosen here; with no account it is refused, so this is
- * the screen that makes the books and the boxes agree.
+ * The link between cash boxes / expense categories and the ledger.
+ *
+ * A voucher posts to the account chosen here. An unlinked box is not refused:
+ * the posting path falls back to its company's own cash account 1001, which is
+ * what kept the books right while this screen still said «— غير مربوط —» with
+ * nothing else. The screen now says that out loud, and says that linking moves
+ * no money, so nobody reads the amber cell as a broken voucher.
  */
 export default function AccountingMappingCard({ companies }: { companies: { id: string; name: string; nameAr?: string | null }[] }) {
   const { success: toastSuccess, error: toastError } = useToast();
@@ -46,6 +50,8 @@ export default function AccountingMappingCard({ companies }: { companies: { id: 
   }, [companies, companyId]);
 
   useEffect(() => { void load(companyId); }, [companyId]);
+
+  const unlinked = treasuries.filter((box) => !box.accountId);
 
   const save = async (kind: "treasury" | "category", id: string, accountId: string) => {
     const res = await fetch("/api/accounting/mapping", {
@@ -122,6 +128,14 @@ export default function AccountingMappingCard({ companies }: { companies: { id: 
               {treasuries.length === 0 && <tr><td colSpan={2} className="px-3 py-3 text-sm text-slate-500">{t("ui.noCashBoxesForThisCompany")}</td></tr>}
             </tbody>
           </table>
+          {/* «— غير مربوط —» alone read as «the voucher will be refused», and it
+              was not: the posting path falls back to the company's own 1001. Say
+              what actually happens instead of promising a refusal that never comes. */}
+          {unlinked.length > 0 && (
+            <p role="status" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs leading-relaxed text-amber-900">
+              {t("ui.cashBoxWithoutAccountWarning", { p1: unlinked.map((box) => box.name).join("، ") })}
+            </p>
+          )}
         </div>
 
         <div>

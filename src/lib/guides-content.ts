@@ -91,6 +91,26 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         note: "مطبقة على: تعديل/حذف سند خزينة، تعديل/حذف فاتورة، إعادة بناء قيد رواتب، حذف سلفة، وإلغاء تسوية. الاستثناء الوحيد: «حذف قيد» من شاشة اليومية، لقيد مالوش مستند يرد عليه — بسبب مكتوب وسطر تدقيق كامل قبل الحذف (شوف «حذف قيد» تحت).",
       },
       {
+        id: "cash-box-account-link",
+        category: "المحاسبة",
+        title: "ربط الخزائن بحساب في دليل الحسابات",
+        summary: "كل خزينة ليها حساب في الدليل، وهو اللي بيحدد الحساب اللي السندات بتترحّل عليه. الخزينة اللي مش مربوطة مش بترفض السند: النظام بيستخدم حساب الصندوق 1001 بتاع شركتها تلقائيًا — والربط بيشيل اللبس لو الشركة عندها أكتر من حساب نقدية.",
+        screens: ["المستخدمون ← ربط الخزائن وتصنيفات المصروفات بحسابات الدليل", "الخزينة"],
+        steps: [
+          "افتح «المستخدمون» ← «ربط الخزائن وتصنيفات المصروفات بحسابات الدليل» واختار الشركة.",
+          "كل خزينة جانبها الحساب اللي بتترحّل عليه. اللي مكتوب جانبها «— غير مربوط —» بتظهر تحتها تحذير بالاسم.",
+          "اختار حساب الخزينة (1001 الصندوق مثلًا) — الحفظ فوري.",
+          "الخزينة المشتركة بين كل الشركات مالهاش حساب شركة: قيدها بيترحّل على حساب الشركة اللي الحركة تخصها.",
+        ],
+        effects: [
+          "الربط تنظيمي: مش بيرحّل قيد ولا بيغيّر أي رصيد — الأرصدة والميزان زي ما هما قبل وبعد.",
+          "بعد الربط، إذن الاستلام أو الصرف على الخزينة بيتقيّد على حسابها هي: مدين حساب الخزينة / دائن الحساب المقابل (أو العكس).",
+          "لو الخزينة مش مربوطة، القيد بيروح على 1001 بتاع شركتها — والتحذير على الشاشة بيقول كده.",
+          "لو الشركة نفسها مالهاش حساب 1001، ساعتها بس السند بيترفض برسالة بتطلب ربط الخزينة أو إضافة الحساب.",
+        ],
+        note: "شاشة الربط ما بتوعدش برفض ما بيحصلش: التحذير بيقول اللي بيحصل فعلًا.",
+      },
+      {
         id: "journal-entry-delete",
         category: "المحاسبة",
         title: "حذف قيد — للمدير العام ومدير الشركة والمحاسب",
@@ -2292,6 +2312,26 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "The trial balance stays balanced after every operation.",
         ],
         note: "Applied to: editing or deleting a treasury voucher, editing or deleting an invoice, rebuilding a payroll entry, cancelling an advance, and un-verifying a settlement. The one exception: «Delete entry» on the journal screen, for an entry no document answers — a written reason and a full audit row before the row goes (see «Delete entry» below).",
+      },
+      {
+        id: "cash-box-account-link",
+        category: "Accounting",
+        title: "Linking cash boxes to a ledger account",
+        summary: "Every cash box has an account in the chart, and that account is where its vouchers post. An unlinked box does not refuse the voucher: the system uses its company's own cash account 1001 automatically — and linking removes the guesswork when a company keeps more than one cash account.",
+        screens: ["Users → link cash boxes and expense categories to chart accounts", "Treasury"],
+        steps: [
+          "Open «Users» → «Link cash boxes and expense categories to chart accounts» and pick the company.",
+          "Each box shows the account it posts to. A box reading «— not linked —» carries a warning naming it underneath.",
+          "Choose the box's account (1001 الصندوق, for example); the save is immediate.",
+          "The shared box that belongs to every company has no company account: its voucher posts to the account of the company the movement belongs to.",
+        ],
+        effects: [
+          "Linking is organisational: it posts no entry and changes no balance — the balances and the trial balance are the same before and after.",
+          "Once linked, a receipt or payment on the box posts to its own account: the box account is debited and the counter account credited, or the other way round.",
+          "While a box is unlinked, its entry goes to its company's 1001 — and the warning on the screen says so.",
+          "Only when the company has no 1001 at all is the voucher refused, with a message asking for the link or the account.",
+        ],
+        note: "The mapping screen does not promise a refusal that never happens: the warning says what actually happens.",
       },
       {
         id: "journal-entry-delete",
