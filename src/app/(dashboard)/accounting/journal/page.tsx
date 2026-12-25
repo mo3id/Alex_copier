@@ -3,9 +3,11 @@
 import Link from "next/link";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Printer, FileSpreadsheet, FileText, X, Plus, Undo2 } from "lucide-react";
+import { Printer, FileSpreadsheet, FileText, X, Plus, Trash2, Undo2 } from "lucide-react";
+import { useToast } from "@/components/UIProvider";
 import Pagination from "@/components/Pagination";
 import { formatNumberAr } from "@/lib/format-number";
+import JournalEntryDeleteDialog from "@/components/accounting/JournalEntryDeleteDialog";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { exportRowsToCsv } from "@/lib/csv";
 import { useI18n } from "@/i18n/context";
@@ -86,6 +88,13 @@ export default function JournalPage() {
   const [entries, setEntries] = useState<JournalEntryRow[]>([]);
   const [detail, setDetail] = useState<JournalEntryDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  // Deleting an entry is the one exception to «a journal entry is never deleted»:
+  // it exists for entries nothing answers, and it is written to the log with the
+  // entry's whole content before the row goes.
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const { success: toastSuccess, error: toastError } = useToast();
   const [detailError, setDetailError] = useState("");
 
   const openDetail = useCallback(async (id: string) => {
@@ -239,6 +248,37 @@ export default function JournalPage() {
       setLoading(false);
     }
   }, [companyId, tab, page, query, t, ledgerAccountId]);
+
+  /**
+   * Removes the entry the panel is showing, and only after the reason is
+   * written. The server keeps the copy in the audit log before the row goes.
+   */
+  const deleteEntry = useCallback(async (reason: string) => {
+    if (!detail) return;
+    setDeleteBusy(true);
+    setDeleteError("");
+    try {
+      const res = await fetch(`/api/accounting/journal/${encodeURIComponent(detail.id)}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDeleteError(body?.error ?? "تعذر حذف القيد.");
+        return;
+      }
+      toastSuccess(`اتحذف القيد ${body?.entryNumber ?? detail.entryNumber} وسُجّل في سجل التدقيق بالسبب.`);
+      setDeleteOpen(false);
+      closeDetail();
+      await load();
+    } catch {
+      setDeleteError("تعذر الاتصال بالسيرفر.");
+    } finally {
+      setDeleteBusy(false);
+    }
+  }, [detail, closeDetail, load, toastSuccess]);
+
 
   useEffect(() => { void load(); }, [load]);
 
@@ -586,6 +626,16 @@ export default function JournalPage() {
                     <button onClick={printEntry} disabled={!detail} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
                       <Printer size={14} /> طباعة القيد
                     </button>
+                    {/* For entries nothing answers — a test round's leftover, an
+                        archived product's opening entry. Reason first, log first. */}
+                    <button
+                      onClick={() => { setDeleteOpen(true); setDeleteError(""); }}
+                      disabled={!detail}
+                      className="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                      title="حذف القيد — للمدير العام ومدير الشركة والمحاسب"
+                    >
+                      <Trash2 size={14} /> حذف القيد
+                    </button>
                     <button onClick={closeDetail} title="إغلاق" className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100">
                       <X size={15} />
                     </button>
@@ -796,6 +846,16 @@ export default function JournalPage() {
             </table>
           </div>
         </div>
+      )}
+
+      {deleteOpen && detail && (
+        <JournalEntryDeleteDialog
+          entry={detail}
+          busy={deleteBusy}
+          error={deleteError}
+          onConfirm={(reason) => { void deleteEntry(reason); }}
+          onClose={() => { setDeleteOpen(false); setDeleteError(""); }}
+        />
       )}
     </div>
   );

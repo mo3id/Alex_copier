@@ -21,7 +21,8 @@ export const SCREEN_LABELS_BY_ROUTE: Record<string, ScreenLabels> = {
       "التالي"
     ],
     "fields": [
-      "حركة الفترة بس"
+      "حركة الفترة بس",
+      "سبب الحذف"
     ]
   },
   "/accounts/opening-balances": {
@@ -1240,6 +1241,7 @@ export const SCREEN_LABELS_BY_ROUTE: Record<string, ScreenLabels> = {
       "إلغاء",
       "السابق",
       "التالي",
+      "حذف القيد",
       "إغلاق",
       "تم النسخ",
       "نسخ التفاصيل",

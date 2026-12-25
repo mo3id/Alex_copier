@@ -20,7 +20,10 @@ describe("the journal entry audit", () => {
     expect(journalAudit).not.toContain('action: "DELETE"');
   });
 
-  it("nothing in the app deletes a journal entry", () => {
+  // The one place allowed to delete an entry is the journal screen's own route,
+  // and only for an entry no document answers: reason required, audit row with
+  // the whole entry written first. Every other path reverses.
+  it("only the journal screen's delete route removes an entry", () => {
     const roots = ["src/app", "src/lib", "src/components"];
     const offenders: string[] = [];
     const walk = (dir: string) => {
@@ -34,6 +37,20 @@ describe("the journal entry audit", () => {
       }
     };
     roots.forEach(walk);
-    expect(offenders).toEqual([]);
+    expect(offenders).toEqual([path.join("src/app/api/accounting/journal/[id]/route.ts")]);
+  });
+
+  it("that route writes the entry into the log before it deletes, and asks for a reason", () => {
+    const route = fs.readFileSync(
+      path.join(process.cwd(), "src/app/api/accounting/journal/[id]/route.ts"),
+      "utf8",
+    );
+    const logAt = route.indexOf("recordAudit(");
+    const deleteAt = route.indexOf("journalEntryItem.deleteMany");
+    expect(logAt).toBeGreaterThan(-1);
+    expect(deleteAt).toBeGreaterThan(logAt);
+    expect(route).toContain('action: "DELETE"');
+    expect(route).toContain("reason.length < 5");
+    expect(route).toContain('"GENERAL_MANAGER", "COMPANY_MANAGER", "ACCOUNTANT"');
   });
 });
