@@ -1779,7 +1779,19 @@ export default function SalesPage() {
             />
             <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("ui.tax_2")}</label><div className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2.5"><input id="isTaxInvoice" type="checkbox" checked={form.isTaxInvoice} onChange={(e) => setForm({ ...form, isTaxInvoice: e.target.checked, taxRate: e.target.checked ? String(defaultVatRate) : "0" })} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" /><label htmlFor="isTaxInvoice" className="text-sm font-medium text-slate-700">{t("ui.taxInvoice")}</label>{form.isTaxInvoice && <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">{resolveTaxRate(true, form.taxRate, defaultVatRate)}%</span>}</div></div>
             {form.isTaxInvoice && <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("sales.taxRate")}</label><input type="number" min="0" step="0.01" placeholder={t("sales.taxRate")} value={form.taxRate} onChange={(e) => setForm({ ...form, taxRate: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>}
-            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("sales.discount")}</label><div className="flex gap-2"><input type="number" placeholder={t("sales.discount")} value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" /><select value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value })} className="min-w-[7rem] rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="FIXED">{t("sales.discountTypeFixed")}</option><option value="PERCENTAGE">{t("sales.discountTypePercent")}</option></select></div>{formFieldErrors.discount && <p role="alert" className="text-xs font-medium text-red-600">{formFieldErrors.discount}</p>}</div>
+            {/* The item grid has its own discount column. This one belongs to
+                the whole invoice, and it says so: the two used to carry the same
+                word «الخصم», and an accountant typing in the wrong one only found
+                out when the save refused it. */}
+            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+              <label htmlFor="invoice-discount" className="block text-sm font-semibold text-slate-800">{t("sales.invoiceDiscount")}</label>
+              <div className="flex gap-2">
+                <input id="invoice-discount" type="number" placeholder={t("sales.invoiceDiscount")} value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <select aria-label={t("sales.invoiceDiscount")} value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value })} className="min-w-[7rem] rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="FIXED">{t("sales.discountTypeFixed")}</option><option value="PERCENTAGE">{t("sales.discountTypePercent")}</option></select>
+              </div>
+              <p className="text-xs text-slate-500">{t("sales.invoiceDiscountHint")}</p>
+              {formFieldErrors.discount && <p role="alert" className="text-xs font-medium text-red-600">{formFieldErrors.discount}</p>}
+            </div>
           </div>
 
           {/* طريقة الدفع وشروط السداد - إبراز الحساب الآجل والمدفوع والمتبقي */}

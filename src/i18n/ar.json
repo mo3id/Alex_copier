@@ -886,7 +886,9 @@
     "netTotal": "الصافي",
     "remainingAmount": "المتبقي",
     "incompleteRow": "سطر غير مكتمل — راجع البيانات",
-    "selectCompany": "اختر الشركة"
+    "selectCompany": "اختر الشركة",
+    "invoiceDiscount": "خصم على الفاتورة كلها",
+    "invoiceDiscountHint": "بيتخصم من إجمالي الفاتورة، مش من بند واحد. خصم البند في عمود «خصم» جوه بنود الفاتورة."
   },
   "inventory": {
     "title": "المخزون",

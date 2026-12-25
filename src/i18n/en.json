@@ -893,7 +893,9 @@
     "netTotal": "Net",
     "remainingAmount": "Remaining",
     "incompleteRow": "Incomplete row - check the details",
-    "selectCompany": "Select a company"
+    "selectCompany": "Select a company",
+    "invoiceDiscount": "Discount on the whole invoice",
+    "invoiceDiscountHint": "Taken off the invoice total, not off one line. A line's own discount is the «خصم» column inside the invoice items."
   },
   "inventory": {
     "title": "Inventory",
