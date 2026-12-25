@@ -45,9 +45,20 @@ const PRIORITY_LABELS = (t: TFn): Record<string, string> => ({
 // status code for the same request.
 const STATUS_LABELS = SERVICE_REQUEST_STATUS_LABELS;
 
-interface Customer { id: string; name: string; locations?: Location[]; }
+interface Customer { id: string; name: string; companyId?: string | null; locations?: Location[]; }
 interface Engineer { id: string; name: string; user?: { id?: string | null } | null; userId?: string | null; }
-interface Machine { id: string; serialNumber: string; model?: string | null; currentOwnerId?: string | null; customerLocationId?: string | null; }
+interface Machine {
+  id: string;
+  serialNumber: string;
+  model?: string | null;
+  currentOwnerId?: string | null;
+  customerLocationId?: string | null;
+  // A machine can belong to the company rather than to a customer. Without
+  // these the picker showed nothing for a company-owned machine and a service
+  // request could not be opened for it at all.
+  companyId?: string | null;
+  company?: { id: string; name: string; nameAr?: string | null } | null;
+}
 interface Location { id: string; name: string; }
 interface ProblemDetail { id: string; description: string; }
 
@@ -457,7 +468,20 @@ export default function ServiceRequestsPage() {
           <div className="space-y-1.5">
             <label htmlFor="sr-machine" className="block text-sm font-medium text-slate-700">{t("serviceRequests.machine")}</label>
             <div id="sr-machine" aria-label={t("serviceRequests.machine")}>
-              <SearchableSelect value={form.machineId} onChange={(v) => setForm({ ...form, machineId: v })} options={machines.filter(machine => machine.currentOwnerId === form.customerId && (!form.locationId || machine.customerLocationId === form.locationId)).map(machine => ({ value: machine.id, label: `${machine.serialNumber}${machine.model ? ` · ${machine.model}` : ""}` }))} placeholder={t("common.selectOption")} />
+              <SearchableSelect value={form.machineId} onChange={(v) => setForm({ ...form, machineId: v })} options={machines
+                .filter((machine) => {
+                  // The customer's own machines first, then the machines the
+                  // selected company owns: a company machine still needs a
+                  // service request, and it was missing from this list entirely.
+                  const ownedByCustomer = machine.currentOwnerId === form.customerId;
+                  const ownedByCompany = !machine.currentOwnerId && Boolean(machine.companyId) && machine.companyId === customers.find((c) => c.id === form.customerId)?.companyId;
+                  const atLocation = !form.locationId || !machine.customerLocationId || machine.customerLocationId === form.locationId;
+                  return (ownedByCustomer || ownedByCompany) && atLocation;
+                })
+                .map((machine) => ({
+                  value: machine.id,
+                  label: `${machine.serialNumber}${machine.model ? ` · ${machine.model}` : ""}${machine.currentOwnerId ? "" : ` · ${t("ui.companyMachine")}`}`,
+                }))} placeholder={t("common.selectOption")} />
             </div>
           </div>
           <div className="space-y-1.5">
