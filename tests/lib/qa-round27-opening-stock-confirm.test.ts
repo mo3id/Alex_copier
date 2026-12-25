@@ -70,6 +70,6 @@ describe("no save button is left spinning behind a confirmation", () => {
     expect(voucher).toContain("setSubmitting(false);\n        const acceptance = await askOverdraftAcceptance(askReason, data);");
     expect(voucher).toContain("setSubmitting(false);\n        const ok = await confirmAction({");
     // and every path still ends with it cleared
-    expect(voucher).toContain("setSubmitting(false);\n    }\n  };");
+    expect(voucher).toContain("setSubmitting(false);\n      voucherSave.end();\n    }\n  };");
   });
 });

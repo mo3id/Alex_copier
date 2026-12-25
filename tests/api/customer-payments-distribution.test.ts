@@ -181,6 +181,9 @@ describe("customer payment auto-distribution", () => {
     );
     expect(res.status).toBe(201);
     const updateCall = mocks.tx.customer.update.mock.calls[0][0];
-    expect(updateCall.data.remainingDebt).toBe(-1000);
+    // The debt is decremented inside the transaction, not written from the
+    // figure read before it: two payments landing together used to overwrite
+    // each other and leave the card with more debt than the statement showed.
+    expect(updateCall.data.remainingDebt).toEqual({ decrement: 2000 });
   });
 });

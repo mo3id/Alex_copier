@@ -12,6 +12,7 @@ import { apiErrorMessage } from "@/lib/api-client";
 import { notifyDataChanged } from "@/lib/data-events";
 import type { SupplierPaymentLite } from "@/lib/supplier-statement";
 import DateField from "@/components/DateField";
+import { useSaveOnce } from "@/lib/use-save-once";
 
 export interface SupplierForPayment {
   id: string;
@@ -139,6 +140,9 @@ export default function RecordSupplierPaymentModal({
   const balanceBeforeThisPayment = currentBalance + (payment ? Number(payment.amount) || 0 : 0);
   const newBalance = balanceBeforeThisPayment - (isNaN(numAmount) ? 0 : numAmount);
 
+  /** One save at a time, synchronously. */
+  const saveLock = useSaveOnce();
+
   const handleSubmit = async (e: React.FormEvent) => {
     if (e?.defaultPrevented) return;
     e.preventDefault();
@@ -163,6 +167,9 @@ export default function RecordSupplierPaymentModal({
       return;
     }
 
+    // A lock, not a state flag: two clicks in the same frame both read
+    // `saving === false` and both pay the supplier.
+    if (!saveLock.begin()) return;
     setSaving(true);
     try {
       const url = payment
@@ -225,6 +232,7 @@ export default function RecordSupplierPaymentModal({
       notifyDataChanged(["suppliers", "purchases", "payments"]);
       onSuccess();
       onClose();
+      saveLock.end();
     } catch {
       const msg = t("ui.anErrorOccurredWhileSaving");
       setFormError(msg);

@@ -338,7 +338,11 @@ export default function SuppliersPage() {
         const named = fieldErrorsFrom(data);
         if (Object.keys(named).length > 0) {
           setFieldErrors(named);
-          setFormError("");
+          // The refusal lands under its field and in a toast: a field with no
+          // error slot would otherwise swallow it, and «حفظ» would look dead.
+          const first = Object.values(named)[0] ?? "";
+          setFormError(first);
+          if (first) toastError(first);
           return;
         }
         setFormError(apiErrorMessage(data, t));
@@ -471,8 +475,18 @@ export default function SuppliersPage() {
         <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700" htmlFor="supplier-field-1">{t("suppliers.name")}</label>
-            <input id="supplier-field-1" type="text" value={form.name} onChange={(e) => setField("name", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
-            {formError && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
+            <input
+              id="supplier-field-1"
+              type="text"
+              value={form.name}
+              onChange={(e) => { setField("name", e.target.value); setFieldErrors((prev) => clearFieldError(prev, "name")); }}
+              aria-invalid={Boolean(fieldErrors.name)}
+              aria-describedby={fieldErrors.name ? "supplier-name-error" : undefined}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              required
+            />
+            <FormFieldError id="supplier-name-error" message={fieldErrors.name} />
+            {!fieldErrors.name && formError && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700" htmlFor="supplier-field-2">{t("suppliers.contactName")}</label>

@@ -161,10 +161,14 @@ async function POST__raw(
       }
 
       // 2. Update customer remaining debt
+      // Decremented, not written from the value read before the transaction:
+      // two payments arriving together each read the same debt and the second
+      // wrote the same figure back, so the card kept more debt than the
+      // statement's movements proved (a real 250 difference in a test round).
       await tx.customer.update({
         where: { id },
         data: {
-          remainingDebt: newRemaining,
+          remainingDebt: { decrement: paymentAmount },
           lastPaymentDate: payDate,
         },
       });

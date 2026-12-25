@@ -27,6 +27,7 @@ import {
 import VoucherPrintMenu from "@/components/treasury/VoucherPrintMenu";
 import { useI18n, type TFn } from "@/i18n/context";
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { useSaveOnce } from "@/lib/use-save-once";
 import { formatNumberByLocale, signPrefixAr } from "@/lib/format-number";
 import { pickDefaultCompanyId } from "@/lib/default-company";
 import { notifyDataChanged } from "@/lib/data-events";
@@ -561,6 +562,9 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
     toastError(message);
   };
 
+  /** One voucher save at a time, synchronously. */
+  const voucherSave = useSaveOnce();
+
   const handleSubmit = async (e: React.FormEvent) => {
     if (e?.defaultPrevented) return;
     e.preventDefault();
@@ -713,6 +717,10 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
   };
 
   const submitPayload = async (payload: Record<string, unknown>) => {
+    // The lock is taken here, at the moment the request goes out: taking it when
+    // the form is submitted would hold it while the preview card is open, and a
+    // cancelled preview would leave the form locked.
+    if (!voucherSave.begin()) return;
     setSubmitting(true);
     try {
       let res = await fetch("/api/treasury/transactions", {
@@ -831,6 +839,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       );
     } finally {
       setSubmitting(false);
+      voucherSave.end();
     }
   };
 

@@ -188,9 +188,27 @@ async function PATCH__raw(
         transactionDate: true,
         partyType: true,
         status: true,
+        customerPaymentId: true,
+        supplierPaymentId: true,
       },
     });
     if (!existing) return NextResponse.json({ error: "الحركة غير موجودة", code: "NOT_FOUND" }, { status: 404 });
+
+    // A receipt that carries a customer's collection is half of one fact. The
+    // treasury screen used to delete the voucher and its entry while the
+    // customer's balance kept the collection: 400 came off the debt, the
+    // voucher went, and the card was left with money no movement explained.
+    // The payment owns the voucher, so the payment is where it is undone.
+    if (existing.customerPaymentId || existing.supplierPaymentId) {
+      const party = existing.customerPaymentId ? "عميل" : "مورد";
+      return NextResponse.json(
+        {
+          error: `السند ده مربوط بدفعة ${party}. احذف الدفعة من كشف حساب ال${party} — الحذف من هناك بيشيل السند والقيد ورصيد ال${party} مع بعض، ولو حذفت السند من هنا لوحده الرصيد هيفضل معلّق بلا حركة.`,
+          code: "VOUCHER_HAS_PAYMENT",
+        },
+        { status: 409 },
+      );
+    }
     if (!canActInTreasuryCompany(actor, existing.companyId)) {
       return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
     }

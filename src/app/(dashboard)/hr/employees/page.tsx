@@ -262,7 +262,9 @@ function EmployeesContent() {
           const named = fieldErrorsFrom(data);
           if (Object.keys(named).length > 0) {
             setFieldErrors(named);
-            setFormError("");
+            const first = Object.values(named)[0] ?? "";
+            setFormError(first);
+            if (first) toastError(first);
             return;
           }
           throw new Error(data.error || t("hr.employees.toastSaveError"));

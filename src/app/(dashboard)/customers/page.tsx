@@ -22,6 +22,7 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import { apiErrorMessage } from "@/lib/api-client";
+import { useSaveOnce } from "@/lib/use-save-once";
 import { fetchPhoneOwners } from "@/lib/phone-duplicate-client";
 import { phoneDuplicateWarning } from "@/lib/phone-duplicate";
 import { treasuryOptionLabel } from "@/lib/treasury-option-label";
@@ -169,6 +170,12 @@ export default function CustomersPage() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  /**
+   * The last refusal the list itself has to show. A toast fades; a customer
+   * that would not delete and a reason nobody can read twice is the same as no
+   * reason at all.
+   */
+  const [listNotice, setListNotice] = useState("");
   const [selected, setSelected] = useState<Customer | null>(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -505,7 +512,11 @@ export default function CustomersPage() {
         const named = fieldErrorsFrom(data);
         if (Object.keys(named).length > 0) {
           setFieldErrors(named);
-          setError("");
+          // Under the field AND in a toast: a field the dialog does not draw an
+          // error slot for would otherwise swallow the refusal in silence.
+          const first = Object.values(named)[0] ?? "";
+          setError(first);
+          if (first) toastError(first);
           return;
         }
         setError(apiErrorMessage(data, t));
@@ -592,9 +603,12 @@ export default function CustomersPage() {
         ({ res, body } = await send(true));
       }
       if (!res.ok) {
-        toastError(apiErrorMessage(body, t));
+        const message = apiErrorMessage(body, t);
+        toastError(message);
+        setListNotice(message);
         return;
       }
+      setListNotice("");
       setSelected(null);
       refresh();
       notifyDataChanged(["customers", "sales"]);
@@ -806,6 +820,9 @@ export default function CustomersPage() {
     };
   }, [showPaymentModal]);
 
+  /** One payment save at a time, synchronously. */
+  const paymentSave = useSaveOnce();
+
   const handleRecordPayment = async (e: React.FormEvent) => {
     if (e?.defaultPrevented) return;
     e.preventDefault();
@@ -815,6 +832,9 @@ export default function CustomersPage() {
     if (!paymentCompanyId) { setPaymentError(t("ui.chooseTheCompanyBeforeRecording")); return; }
     if (!paymentTreasuryId) { setPaymentError(t("ui.chooseTheTreasuryThatWill")); return; }
     if (!paymentMethod) { setPaymentError(t("ui.chooseThePaymentMethod")); return; }
+    // A lock, not a state flag: three clicks in the same frame all read the old
+    // `savingPayment`, so all three posted a payment.
+    if (!paymentSave.begin()) return;
     setSavingPayment(true);
     try {
       const url = editingPayment
@@ -844,6 +864,7 @@ export default function CustomersPage() {
       notifyDataChanged(["customers", "payments", "sales", "companies", "notifications"]);
     } finally {
       setSavingPayment(false);
+      paymentSave.end();
     }
   };
 
@@ -957,8 +978,22 @@ export default function CustomersPage() {
         <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-1.5">
             <label htmlFor="name" className="block text-sm font-medium text-slate-700">{t("customers.name")} <span className="text-rose-600">*</span></label>
-            <input id="name" type="text" value={form.name} onChange={(e) => setField("name", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
-            {error && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
+            <input
+              id="name"
+              type="text"
+              value={form.name}
+              onChange={(e) => { setField("name", e.target.value); setFieldErrors((prev) => clearFieldError(prev, "name")); }}
+              aria-invalid={Boolean(fieldErrors.name)}
+              aria-describedby={fieldErrors.name ? "customer-name-error" : undefined}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              required
+            />
+            {/* A refusal the route names has to land under the field it names.
+                It used to be stored and never rendered, and the general error
+                was cleared at the same time, so «حفظ» looked like a dead
+                button. */}
+            <FormFieldError id="customer-name-error" message={fieldErrors.name} />
+            {!fieldErrors.name && error && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
           </div>
           <div className="space-y-1.5 md:col-span-3">
             <label className="block text-sm font-medium text-slate-700">{t("customers.companies")}</label>
@@ -1337,6 +1372,13 @@ export default function CustomersPage() {
           </>
         )}
       </FormModal>
+
+      {listNotice && (
+        <div role="alert" className="flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <span>{listNotice}</span>
+          <button type="button" onClick={() => setListNotice("")} className="shrink-0 text-rose-500 hover:text-rose-700" aria-label={t("common.close")}>✕</button>
+        </div>
+      )}
 
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         {/* Customers are one shared list across the three companies (client

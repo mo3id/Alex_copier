@@ -313,7 +313,11 @@ setUsersLoaded(true);
         const named = fieldErrorsFrom(data);
         if (Object.keys(named).length > 0) {
           setFieldErrors(named);
-          setFormError("");
+          // Under the field and in a toast: a refusal with no slot to land in
+          // would leave the dialog looking saved.
+          const first = Object.values(named)[0] ?? "";
+          setFormError(first);
+          if (first) toastError(first);
           return;
         }
         setFormError(apiErrorMessage(data, t, "settings.actionFailed"));
