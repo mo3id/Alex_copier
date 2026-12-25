@@ -2533,6 +2533,8 @@
     "deletedUser": "مستخدم محذوف"
   },
   "ui": {
+    "stockAdjustment": "تسوية مخزون",
+    "closeTheMovementForm": "إغلاق نموذج الحركة",
     "manualEntry": "قيد يدوي",
     "company": "شركة",
     "p1P2BasicP3Egp": "⁦{p1}⁩ - {p2} (الأساسي: {p3} ج.م)",

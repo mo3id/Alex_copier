@@ -2533,6 +2533,8 @@
     "deletedUser": "Deleted user"
   },
   "ui": {
+    "stockAdjustment": "Stock adjustment",
+    "closeTheMovementForm": "Close the movement form",
     "manualEntry": "Manual entry",
     "company": "Company",
     "p1P2BasicP3Egp": "{p1} - {p2} (basic: {p3} EGP)",

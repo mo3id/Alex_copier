@@ -19,7 +19,7 @@ import { useRouter } from "next/navigation";
 import { useResolvedUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import { apiErrorMessage } from "@/lib/api-client";
 import { firstStockMovementError, validateStockMovementForm, type StockMovementErrors } from "@/lib/stock-movement-form";
-import { AlertTriangle, Boxes, Package, Save, Trash2, TrendingDown, Warehouse } from "lucide-react";
+import { AlertTriangle, Boxes, Package, Plus, Save, Trash2, TrendingDown, Warehouse, X } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import RefreshButton from "@/components/RefreshButton";
@@ -85,6 +85,17 @@ export default function InventoryPage() {
   const stockFilter = stockFilterOverride ?? (["low", "out", "negative"].includes(urlParams.filter ?? "") ? (urlParams.filter as string) : "");
   const setStockFilter = (value: string) => setStockFilterOverride(value);
   const [showForm, setShowForm] = useState(false);
+  // The form opens below the cards, out of sight of the button that opened it:
+  // three real clicks on «إضافة حركة مخزون» produced a form the person could not
+  // see, which reads as a button that does nothing. Opening scrolls to it.
+  const formRef = useRef<HTMLDivElement | null>(null);
+  const openMovementForm = (movementType?: string) => {
+    if (movementType) setForm((current) => ({ ...current, movementType }));
+    setShowForm(true);
+  };
+  useEffect(() => {
+    if (showForm) formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [showForm]);
   const [form, setForm] = useState<StockMovementForm>({
     warehouseId: "",
     productId: "",
@@ -258,12 +269,29 @@ export default function InventoryPage() {
           </div>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">{t("inventory.title")}</h1>
         </div>
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
-        >
-          {t("inventory.addStockMovement")}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* An adjustment is a stock movement like any other, but it is the one
+              the product-archive refusal sends the accountant to, so it has its
+              own way in: the form opens already on «تسوية وارد». */}
+          <button
+            type="button"
+            onClick={() => openMovementForm("ADJUSTMENT_IN")}
+            aria-label={t("ui.stockAdjustment")}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 shadow-sm transition hover:bg-amber-100"
+          >
+            <TrendingDown size={16} />{t("ui.stockAdjustment")}
+          </button>
+          <button
+            type="button"
+            onClick={() => (showForm ? setShowForm(false) : openMovementForm())}
+            aria-expanded={showForm}
+            aria-controls="stock-movement-form"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
+          >
+            {showForm ? <X size={16} /> : <Plus size={16} />}
+            {showForm ? t("ui.closeTheMovementForm") : t("inventory.addStockMovement")}
+          </button>
+        </div>
       </div>
 
       {/* These five are the whole stock, never the filtered slice: a shortage
@@ -303,7 +331,7 @@ export default function InventoryPage() {
       )}
 
       {showForm && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div ref={formRef} id="stock-movement-form" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-slate-900">{t("inventory.stockMovement")}</h2>
           </div>
