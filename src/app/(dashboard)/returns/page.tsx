@@ -1398,38 +1398,6 @@ export default function ReturnsPage() {
         onClose={() => setSettleTarget(null)}
         title={t("ui.approveTheReturn")}
       >
-        <GuardedDeleteDialog
-        open={Boolean(deleteTarget)}
-        title={t("common.delete")}
-        subject={
-          deleteTarget
-            ? `${displayReturnNumber(deleteTarget)} · ${deleteTarget.product?.name ?? ""} · ${formatNumberAr(Number(deleteTarget.total ?? 0))} ج.م`
-            : undefined
-        }
-        consequences={
-          deleteTarget && deleteTarget.status !== "PENDING"
-            ? [
-                t("ui.theReturnIsDeleted"),
-                t("ui.theStockItMovedIsPutBack", {
-                  p1: deleteTarget.product?.name ?? "—",
-                  p2: formatNumberAr(Number(deleteTarget.quantity ?? 0)),
-                }),
-                t("ui.theTreasuryAmountItPaidIsPutBack", { p1: formatNumberAr(Number(deleteTarget.total ?? 0)) }),
-                t("ui.theBalanceOfP1IsPutBack", {
-                  p1: deleteTarget.customer?.name ?? deleteTarget.supplier?.name ?? "—",
-                }),
-              ]
-            : [t("ui.theReturnIsDeleted"), t("ui.itIsStillWaitingForApprovalSoNothingMoved")]
-        }
-        busy={deleteBusy}
-        error={deleteError}
-        onCancel={() => {
-          if (deleteBusy) return;
-          setDeleteTarget(null);
-          setDeleteError(null);
-        }}
-        onConfirm={(reason) => void deleteReturn(reason)}
-      />
 
       {settleTarget && (() => {
           const creditSplit = settlementSplitFor(settleTarget, "credit");
@@ -1503,6 +1471,39 @@ export default function ReturnsPage() {
           );
         })()}
       </FormModal>
+
+      <GuardedDeleteDialog
+        open={Boolean(deleteTarget)}
+        title={t("common.delete")}
+        subject={
+          deleteTarget
+            ? `${displayReturnNumber(deleteTarget)} · ${deleteTarget.product?.name ?? ""} · ${formatNumberAr(Number(deleteTarget.total ?? 0))} ج.م`
+            : undefined
+        }
+        consequences={
+          deleteTarget && deleteTarget.status !== "PENDING"
+            ? [
+                t("ui.theReturnIsDeleted"),
+                t("ui.theStockItMovedIsPutBack", {
+                  p1: deleteTarget.product?.name ?? "—",
+                  p2: formatNumberAr(Number(deleteTarget.quantity ?? 0)),
+                }),
+                t("ui.theTreasuryAmountItPaidIsPutBack", { p1: formatNumberAr(Number(deleteTarget.total ?? 0)) }),
+                t("ui.theBalanceOfP1IsPutBack", {
+                  p1: deleteTarget.customer?.name ?? deleteTarget.supplier?.name ?? "—",
+                }),
+              ]
+            : [t("ui.theReturnIsDeleted"), t("ui.itIsStillWaitingForApprovalSoNothingMoved")]
+        }
+        busy={deleteBusy}
+        error={deleteError}
+        onCancel={() => {
+          if (deleteBusy) return;
+          setDeleteTarget(null);
+          setDeleteError(null);
+        }}
+        onConfirm={(reason) => void deleteReturn(reason)}
+      />
 
       <FormModal open={!!editingReturn} onClose={() => setEditingReturn(null)} title={t("returns.editReturn")}>
         {editingReturn && (
