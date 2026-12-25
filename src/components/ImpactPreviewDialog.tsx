@@ -55,8 +55,16 @@ export type ImpactPreviewDialogProps = {
   error?: string | null;
   confirmLabel?: string;
   busyLabel?: string;
+  /**
+   * Items the shelf cannot cover. The server refuses the save with these, and
+   * the question is asked here, in the card the reader is already looking at:
+   * asking it in a second dialog over this one left «بنحسب…» spinning with a
+   * confirm button that could never be pressed.
+   */
+  shortfalls?: { productName: string; requested: number; available: number; resultingBalance?: number }[];
   onCancel: () => void;
   onConfirm: () => void;
+  onConfirmNegative?: () => void;
 };
 
 /**
@@ -78,11 +86,14 @@ export default function ImpactPreviewDialog({
   error,
   confirmLabel,
   busyLabel,
+  shortfalls,
   onCancel,
   onConfirm,
+  onConfirmNegative,
 }: ImpactPreviewDialogProps) {
   const { t } = useI18n();
   const blocked = Boolean(error);
+  const short = shortfalls ?? [];
 
   return (
     <FormModal
@@ -101,6 +112,24 @@ export default function ImpactPreviewDialog({
     >
       <div className="space-y-4 text-sm">
         {loading && <p className="rounded-lg bg-slate-50 p-3 text-slate-600">{t("ui.calculatingTheEffect")}</p>}
+
+        {short.length > 0 && (
+          <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
+            <p className="font-semibold">{t("sales.negativeStockTitle")}</p>
+            <ul className="mt-2 space-y-1 text-xs">
+              {short.map((line) => (
+                <li key={line.productName}>
+                  {t("sales.negativeStockLine", {
+                    product: line.productName,
+                    requested: line.requested,
+                    available: line.available,
+                    resulting: line.resultingBalance ?? line.available - line.requested,
+                  })}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {error && (
           <div role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-800">
@@ -208,10 +237,20 @@ export default function ImpactPreviewDialog({
           >
             {t("ui.backToEdit")}
           </button>
+          {short.length > 0 && onConfirmNegative && (
+            <button
+              type="button"
+              onClick={onConfirmNegative}
+              disabled={busy}
+              className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+            >
+              {t("sales.negativeStockContinue")}
+            </button>
+          )}
           <button
             type="button"
             onClick={onConfirm}
-            disabled={busy || loading || blocked || !preview}
+            disabled={busy || loading || blocked || !preview || short.length > 0}
             className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
           >
             {busy ? (busyLabel ?? t("ui.saving")) : (confirmLabel ?? t("ui.confirmAndSave"))}

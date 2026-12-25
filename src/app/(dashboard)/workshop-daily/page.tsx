@@ -319,21 +319,29 @@ export default function WorkshopDailyPage() {
     if (e?.defaultPrevented) return;
     e.preventDefault();
     setFormError("");
+    // The banner sits at the top of a form taller than the phone screen, so a
+    // refusal written only there was a Save button that did nothing: the person
+    // was looking at the button, not at the top. Every stop speaks twice — the
+    // banner for the record, and a toast where the eye is.
+    const refuse = (message: string) => {
+      setFormError(message);
+      toastError(message);
+    };
     const value = Number(amount);
     if (!Number.isFinite(value) || value <= 0) {
-      setFormError(t("ui.p1Question", { p1: t("workshopDaily.amount") }));
+      refuse(t("ui.p1Question", { p1: t("workshopDaily.amount") }));
       return;
     }
     if (!reason.trim()) {
-      setFormError(t("workshopDaily.reasonRequired"));
+      refuse(t("workshopDaily.reasonRequired"));
       return;
     }
     if (direction === "IN" && !revenueType) {
-      setFormError(t("workshopDaily.revenueTypeRequired"));
+      refuse(t("workshopDaily.revenueTypeRequired"));
       return;
     }
     if (direction === "IN" && revenueType === "CASH_COLLECTION" && !customerId) {
-      setFormError(t("workshopDaily.customerRequired"));
+      refuse(t("workshopDaily.customerRequired"));
       return;
     }
     const editing = editingTx;

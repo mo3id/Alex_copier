@@ -313,6 +313,11 @@ export default function SalesPage() {
   const [impactPreview, setImpactPreview] = useState<ImpactPreview | null>(null);
   const [impactError, setImpactError] = useState<string | null>(null);
   const [impactLoading, setImpactLoading] = useState(false);
+  // Items the shelf cannot cover, when the server refuses the save with
+  // NEGATIVE_STOCK_CONFIRM_REQUIRED. The question is drawn in the preview card
+  // itself: asking it in a second dialog over that card left «بنحسب…» on screen
+  // for ever with a confirm button nobody could press.
+  const [impactShortfalls, setImpactShortfalls] = useState<StockShortfallView[]>([]);
   const [impactBusy, setImpactBusy] = useState(false);
   const pendingSalePayload = useRef<Record<string, unknown> | null>(null);
   const confirmedSalePayload = useRef<Record<string, unknown> | null>(null);
@@ -1242,6 +1247,7 @@ export default function SalesPage() {
       pendingSalePayload.current = payload;
       setImpactPreview(null);
       setImpactError(null);
+      setImpactShortfalls([]);
       setImpactLoading(true);
       try {
         const res = await fetch("/api/sales/preview", {
@@ -1256,21 +1262,23 @@ export default function SalesPage() {
           // left it under a confirm button that cannot be pressed (the card has
           // no preview to confirm). Ask it on its own, answer it, then save.
           if ((previewData as { code?: string } | null)?.code === STOCK_CONFIRM_REQUIRED) {
-            setImpactPreview(null);
-            setImpactError(null);
-            if (await confirmNegativeStock(previewData)) {
-              pendingSalePayload.current = { ...payload, allowNegativeStock: true };
-              confirmedSalePayload.current = pendingSalePayload.current;
-              setImpactBusy(true);
-              await handleCreate();
+            const shortfalls = (previewData as { shortfalls?: StockShortfallView[] } | null)?.shortfalls;
+            if (Array.isArray(shortfalls) && shortfalls.length > 0) {
+              setImpactPreview(null);
+              setImpactError(null);
+              setImpactShortfalls(shortfalls);
               return;
             }
-            toastError(t("sales.negativeStockNotAllowed"));
+            // A refusal with no line to show is still an answer: say it.
+            setImpactError(
+              apiErrorMessage(previewData as { code?: string; error?: string }, t) || t("sales.negativeStockNotAllowed"),
+            );
             return;
           }
           setImpactError(apiErrorMessage(previewData as { code?: string; error?: string }, t));
           return;
         }
+        setImpactShortfalls([]);
         setImpactPreview(previewData as ImpactPreview);
       } catch {
         setImpactError(t("common.connectionError"));
@@ -2859,16 +2867,27 @@ export default function SalesPage() {
       />
 
       <ImpactPreviewDialog
-        open={impactLoading || Boolean(impactPreview) || Boolean(impactError)}
+        open={impactLoading || Boolean(impactPreview) || Boolean(impactError) || impactShortfalls.length > 0}
         preview={impactPreview}
         loading={impactLoading}
         busy={impactBusy}
         error={impactError}
+        shortfalls={impactShortfalls}
+        onConfirmNegative={() => {
+          const payload = pendingSalePayload.current;
+          if (!payload || impactBusy) return;
+          const confirmed = { ...payload, allowNegativeStock: true };
+          confirmedSalePayload.current = confirmed;
+          setImpactShortfalls([]);
+          setImpactBusy(true);
+          void handleCreate();
+        }}
         onCancel={() => {
           if (impactBusy) return;
           pendingSalePayload.current = null;
           setImpactPreview(null);
           setImpactError(null);
+          setImpactShortfalls([]);
         }}
         onConfirm={() => {
           const payload = pendingSalePayload.current;
