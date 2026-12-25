@@ -321,6 +321,11 @@ export default function SalesPage() {
   const [impactBusy, setImpactBusy] = useState(false);
   const pendingSalePayload = useRef<Record<string, unknown> | null>(null);
   const confirmedSalePayload = useRef<Record<string, unknown> | null>(null);
+  // The reader accepted selling below zero. It is an answer, not a save: the
+  // invoice is saved by «تأكيد الحفظ» and nothing else. A button labelled
+  // «متابعة» that wrote the invoice was a trap — a reader pressing it thinking
+  // it moves to the next step had already sold the goods.
+  const allowNegativeStockRef = useRef(false);
   const [savingInter, setSavingInter] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [formMode, setFormMode] = useState<"regular" | "tradeIn">("regular");
@@ -1239,6 +1244,7 @@ export default function SalesPage() {
       orderDate: new Date().toISOString(),
       items,
       ...(zeroPriceAccepted ? { confirmZeroPrice: true } : {}),
+      ...(allowNegativeStockRef.current ? { allowNegativeStock: true } : {}),
       ...(formMode === "tradeIn" && { tradeIns }),
     };
     // A new invoice is shown with what it changes — the customer's debt and the
@@ -1300,6 +1306,7 @@ export default function SalesPage() {
       setSaving(false);
       setImpactBusy(false);
       confirmedSalePayload.current = null;
+      allowNegativeStockRef.current = false;
     }
   };
 
@@ -2874,12 +2881,12 @@ export default function SalesPage() {
         error={impactError}
         shortfalls={impactShortfalls}
         onConfirmNegative={() => {
-          const payload = pendingSalePayload.current;
-          if (!payload || impactBusy) return;
-          const confirmed = { ...payload, allowNegativeStock: true };
-          confirmedSalePayload.current = confirmed;
+          if (impactBusy) return;
+          // This only records the answer. The preview runs again with it, so the
+          // card shows the real effect of selling below zero, and «تأكيد الحفظ»
+          // stays the one button that writes the invoice.
+          allowNegativeStockRef.current = true;
           setImpactShortfalls([]);
-          setImpactBusy(true);
           void handleCreate();
         }}
         onCancel={() => {

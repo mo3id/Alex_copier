@@ -23,10 +23,22 @@ describe("a sale the shelf cannot cover", () => {
     expect(dialog).toContain("line.available");
   });
 
-  it("offers «البيع بالسالب» and «إلغاء», and will not save until one is chosen", () => {
+  it("offers an answer and a cancel, and will not save until one is chosen", () => {
     expect(dialog).toContain("onConfirmNegative");
     expect(dialog).toContain('t("sales.negativeStockContinue")');
     expect(dialog).toContain("disabled={busy || loading || blocked || !preview || short.length > 0}");
+  });
+
+  it("treats the answer as an answer: «تأكيد الحفظ» stays the only button that saves", () => {
+    // The answer records itself and asks for the preview again. Nothing in it
+    // may write the invoice: a button labelled «موافق» that sold the goods was
+    // a trap for a reader who thought it moved to the next step.
+    const answer = sales.slice(sales.indexOf("onConfirmNegative={() =>"), sales.indexOf("onCancel={() => {", sales.indexOf("onConfirmNegative={() =>")));
+    expect(answer).toContain("allowNegativeStockRef.current = true;");
+    expect(answer).not.toContain("submitSale(");
+    expect(answer).not.toContain("confirmedSalePayload.current =");
+    // The flag travels with the payload only after the reader has answered.
+    expect(sales).toContain("...(allowNegativeStockRef.current ? { allowNegativeStock: true } : {}),");
   });
 
   it("shows the server's own words for a refusal that has no line to list", () => {

@@ -879,7 +879,7 @@
     "deleteCategoryConfirm": "Are you sure you want to delete this category?",
     "negativeStockTitle": "Warning: quantity exceeds available stock",
     "negativeStockLine": "{product}: requested {requested} — available {available} — balance becomes {resulting}",
-    "negativeStockContinue": "Continue the sale",
+    "negativeStockContinue": "I accept selling below zero",
     "negativeStockNotAllowed": "The quantity is more than what is available — reduce it, or allow selling with a negative balance in the inventory settings.",
     "negativeStockCommitted": "Sale recorded with a negative balance: {products} — a purchase will cover it",
     "stats": {
