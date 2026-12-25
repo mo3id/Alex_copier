@@ -24,6 +24,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { useUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import { apiErrorMessage } from "@/lib/api-client";
 import { useSaveOnce } from "@/lib/use-save-once";
+import { newClientRequestId } from "@/lib/client-request-id";
 import { fetchPhoneOwners } from "@/lib/phone-duplicate-client";
 import { phoneDuplicateWarning } from "@/lib/phone-duplicate";
 import { treasuryOptionLabel } from "@/lib/treasury-option-label";
@@ -823,6 +824,8 @@ export default function CustomersPage() {
 
   /** One payment save at a time, synchronously. */
   const paymentSave = useSaveOnce();
+  /** The id of the payment save in flight, so a repeat is the same attempt. */
+  const paymentRequestId = useRef("");
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     if (e?.defaultPrevented) return;
@@ -841,6 +844,10 @@ export default function CustomersPage() {
       const url = editingPayment
         ? `/api/customers/${paymentCustomer.id}/payments/${editingPayment.id}`
         : `/api/customers/${paymentCustomer.id}/payments`;
+      // One id per save attempt: a double click, or a retry after a dropped
+      // connection, is answered with the payment it already made instead of
+      // taking the amount out of the customer's debt twice.
+      const requestId = paymentRequestId.current || (paymentRequestId.current = newClientRequestId("custpay"));
       const res = await fetch(url, {
         method: editingPayment ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -851,10 +858,13 @@ export default function CustomersPage() {
           companyId: paymentCompanyId,
           treasuryId: paymentTreasuryId,
           paymentMethod,
+          ...(editingPayment ? {} : { clientRequestId: requestId }),
         }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
+      // The attempt is finished: the next payment is a new one.
+      paymentRequestId.current = "";
       toastSuccess(editingPayment ? t("payments.updated") : t("payments.recorded"));
       const customerId = paymentCustomer.id;
       setShowPaymentModal(false);

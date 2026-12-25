@@ -430,6 +430,10 @@ model CustomerPayment {
   customerId  String
   companyId   String?
   treasuryId  String?
+  /// The save attempt this payment belongs to. A retried request carries the
+  /// same id, so a double click or a network retry is recognised and answered
+  /// with the payment it already made instead of taking the money twice.
+  clientRequestId String?
   amount      Float
   paymentDate DateTime @default(now())
   notes       String?
@@ -442,6 +446,7 @@ model CustomerPayment {
 
   // «آخر دفعة» reads the newest payment of a customer on every list row.
   @@index([customerId, paymentDate])
+  @@unique([companyId, clientRequestId])
 }
 
 model CustomerLocation {
@@ -545,6 +550,9 @@ model SupplierPayment {
   companyId       String?
   treasuryId      String?
   purchaseOrderId String?        @unique
+  /// The save attempt this payment belongs to, so a retried request is answered
+  /// with the payment it already made instead of paying the supplier twice.
+  clientRequestId String?
   amount          Float
   paymentDate     DateTime       @default(now())
   paymentMethod   String         @default("CASH")
@@ -560,6 +568,7 @@ model SupplierPayment {
 
   @@index([supplierId, paymentDate])
   @@index([purchaseOrderId])
+  @@unique([companyId, clientRequestId])
 }
 
 model TreasuryTransactionAudit {

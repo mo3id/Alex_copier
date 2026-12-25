@@ -56,6 +56,9 @@ async function POST__raw(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // Held outside the try so a duplicate that slipped past the pre-check — two
+  // requests in flight at once — can still be answered with the first payment.
+  let paymentKey: { supplierId: string; clientRequestId: string } | null = null;
   try {
     const actor = await requireAction("suppliers", "add");
     if (!actor) {
@@ -65,6 +68,24 @@ async function POST__raw(
     const { id } = await params;
     const body = await request.json();
     const { amount, paymentDate, paymentMethod, docNumber, notes, companyId } = body;
+    // A retried request carries the same id: it is answered with the payment it
+    // already made, so the supplier is not paid twice and no second receipt is
+    // posted to the treasury.
+    const clientRequestId =
+      typeof body.clientRequestId === "string" && body.clientRequestId.trim()
+        ? body.clientRequestId.trim().slice(0, 120)
+        : "";
+    paymentKey = { supplierId: id, clientRequestId };
+    if (clientRequestId) {
+      const already = await prisma.supplierPayment.findFirst({
+        where: { supplierId: id, clientRequestId },
+        include: {
+          company: { select: { id: true, name: true } },
+          treasury: { select: { id: true, name: true, code: true } },
+        },
+      });
+      if (already) return NextResponse.json(already, { status: 200 });
+    }
 
     const paymentAmount = Number(amount);
     if (!paymentAmount || paymentAmount <= 0 || isNaN(paymentAmount)) {
@@ -197,6 +218,7 @@ async function POST__raw(
           supplierId: id,
           companyId: resolvedCompanyId || null,
           treasuryId: resolvedTreasuryId,
+          clientRequestId: clientRequestId || null,
           purchaseOrderId: linkedPurchaseOrderId,
           amount: paymentAmount,
           paymentDate: payDate,
@@ -253,6 +275,16 @@ async function POST__raw(
 
     return NextResponse.json(payment, { status: 201 });
   } catch (error) {
+    if ((error as { code?: string })?.code === "P2002" && paymentKey?.clientRequestId) {
+      const existing = await prisma.supplierPayment.findFirst({
+        where: { supplierId: paymentKey.supplierId, clientRequestId: paymentKey.clientRequestId },
+        include: {
+          company: { select: { id: true, name: true } },
+          treasury: { select: { id: true, name: true, code: true } },
+        },
+      });
+      if (existing) return NextResponse.json(existing, { status: 200 });
+    }
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }

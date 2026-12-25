@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatNumberAr } from "@/lib/format-number";
 import { Save, Wallet, AlertCircle, Trash2, Link2 } from "lucide-react";
 import FormModal from "@/components/FormModal";
@@ -13,6 +13,7 @@ import { notifyDataChanged } from "@/lib/data-events";
 import type { SupplierPaymentLite } from "@/lib/supplier-statement";
 import DateField from "@/components/DateField";
 import { useSaveOnce } from "@/lib/use-save-once";
+import { newClientRequestId } from "@/lib/client-request-id";
 
 export interface SupplierForPayment {
   id: string;
@@ -88,6 +89,8 @@ export default function RecordSupplierPaymentModal({
   const [treasuries, setTreasuries] = useState<TreasuryOption[]>([]);
   const [treasuryId, setTreasuryId] = useState(() => payment?.treasuryId || "");
   const [saving, setSaving] = useState(false);
+  /** The id of the payment save in flight, so a repeat is the same attempt. */
+  const requestIdRef = useRef("");
   const [deleting, setDeleting] = useState(false);
   const [formError, setFormError] = useState("");
   const [confirmOverpay, setConfirmOverpay] = useState(false);
@@ -178,6 +181,8 @@ export default function RecordSupplierPaymentModal({
       const url = payment
         ? `/api/suppliers/${supplier.id}/payments/${payment.id}`
         : `/api/suppliers/${supplier.id}/payments`;
+      // One id per save attempt, so a repeated submit pays the supplier once.
+      const requestId = requestIdRef.current || (requestIdRef.current = newClientRequestId("suppay"));
       const res = await fetch(url, {
         method: payment ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -188,6 +193,7 @@ export default function RecordSupplierPaymentModal({
           docNumber: docNumber.trim() || undefined,
           notes: notes.trim() || undefined,
           companyId: companyId || undefined,
+          ...(payment ? {} : { clientRequestId: requestId }),
           treasuryId: treasuryId || undefined,
         }),
       });
@@ -210,6 +216,9 @@ export default function RecordSupplierPaymentModal({
             notes: notes.trim() || undefined,
             companyId: companyId || undefined,
             treasuryId: treasuryId || undefined,
+            // The same attempt: the first request was refused before it wrote
+            // anything, so the confirmed retry must not look like a new payment.
+            ...(payment ? {} : { clientRequestId: requestId }),
             ...acceptance,
           }),
         });
@@ -232,6 +241,8 @@ export default function RecordSupplierPaymentModal({
           ? t("payments.updated")
           : t("ui.aPaymentOfP1Egp", { p1: formatNumberAr(numAmount), p2: supplier.name }),
       );
+      // The attempt is finished: the next payment is a new one.
+      requestIdRef.current = "";
       notifyDataChanged(["suppliers", "purchases", "payments"]);
       onSuccess();
       onClose();

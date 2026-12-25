@@ -64,6 +64,9 @@ async function POST__raw(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // Held outside the try so a duplicate that slipped past the pre-check — two
+  // requests in flight at once — can still be answered with the first payment.
+  let paymentKey: { customerId: string; clientRequestId: string } | null = null;
   try {
     const actor = await requireAction("customers", "add");
     if (!actor) {
@@ -76,6 +79,14 @@ async function POST__raw(
 
     const body = await request.json();
     const { amount, paymentDate, notes, companyId } = body;
+    // The save attempt this payment belongs to. A retried request carries the
+    // same id: it is answered with the payment it already made, so the debt does
+    // not move twice and a second receipt is not posted.
+    const clientRequestId =
+      typeof body.clientRequestId === "string" && body.clientRequestId.trim()
+        ? body.clientRequestId.trim().slice(0, 120)
+        : "";
+    paymentKey = { customerId: id, clientRequestId };
 
     if (!amount || Number(amount) <= 0) {
       return NextResponse.json({ error: "المبلغ يجب أن يكون أكبر من صفر", code: "INVALID_AMOUNT" }, { status: 400 });
@@ -108,6 +119,13 @@ async function POST__raw(
         { error: "التحصيل ده هيتسجل في شركة مش ضمن نطاق حسابك. اختار شركتك من قائمة الشركات.", code: "CROSS_COMPANY" },
         { status: 403 },
       );
+    }
+
+    if (clientRequestId) {
+      const already = await prisma.customerPayment.findFirst({
+        where: { customerId: id, clientRequestId },
+      });
+      if (already) return NextResponse.json(already, { status: 200 });
     }
 
     // A payment that only lowers the debt books no cash: the debt and the
@@ -188,6 +206,7 @@ async function POST__raw(
           customerId: id,
           companyId: resolvedCompanyId || null,
           treasuryId: resolvedTreasuryId,
+          clientRequestId: clientRequestId || null,
           amount: paymentAmount,
           paymentDate: payDate,
           notes: notes || null,
@@ -235,6 +254,12 @@ async function POST__raw(
 
     return NextResponse.json(payment, { status: 201 });
   } catch (error) {
+    if ((error as { code?: string })?.code === "P2002" && paymentKey?.clientRequestId) {
+      const existing = await prisma.customerPayment.findFirst({
+        where: { customerId: paymentKey.customerId, clientRequestId: paymentKey.clientRequestId },
+      });
+      if (existing) return NextResponse.json(existing, { status: 200 });
+    }
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
