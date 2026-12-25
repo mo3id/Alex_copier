@@ -5,8 +5,12 @@ import { Prisma } from "@/generated/prisma/client";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { resolveCompanyId } from "@/lib/company-scope";
 import { periodLabel, periodWhere, resolvePeriod } from "@/lib/accounting/period-range";
+import { orderByOf, resolveSort } from "@/lib/list-sort";
 
 /** Journal entries with their lines, newest first, one page at a time. */
+/** The columns the journal list can be ordered by. */
+const JOURNAL_SORT_FIELDS = ["date", "entryNumber", "description"] as const;
+
 async function GET__raw(request: Request) {
   const actor = await requirePageAccess("journal");
   if (!actor) {
@@ -76,11 +80,20 @@ async function GET__raw(request: Request) {
   const range = periodWhere(period);
   const where = { companyId, ...(range ? { date: range } : {}) };
 
+  const sort = resolveSort(searchParams, JOURNAL_SORT_FIELDS, { field: "date", dir: "desc" });
+  const orderBy = orderByOf(sort, {
+    date: { date: "desc" },
+    entryNumber: { entryNumber: "desc" },
+    description: { description: "asc" },
+  });
+
   const [total, entries, totals] = await Promise.all([
     prisma.journalEntry.count({ where }),
     prisma.journalEntry.findMany({
       where,
-      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      // The order travels with the request; only a column this list offers is
+      // accepted, and the default stays newest first.
+      orderBy: [orderBy, { id: "desc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
       select: {

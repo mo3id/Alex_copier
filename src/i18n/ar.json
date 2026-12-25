@@ -4548,7 +4548,8 @@
     "theTreasuryAmountItPaidIsPutBack": "المبلغ اللي اتدفع من الخزنة هيرجع زي ما كان",
     "theTreasuryVoucherItCreatedIsReturned": "سند الخزنة اللي اتولد هيتعكس",
     "theTreasuryVoucherItPostedIsReversed": "سند الخزينة اللي اترحل هيتعكس",
-    "sortByP1": "ترتيب حسب {p1}"
+    "sortByP1": "ترتيب حسب {p1}",
+    "sortBy": "ترتيب حسب"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

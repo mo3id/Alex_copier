@@ -135,6 +135,8 @@ export default function JournalPage() {
     void printHtmlDocument(html, `قيد ${detail.entryNumber}`);
   }, [detail, locale]);
   const [page, setPage] = useState(1);
+  // The order the whole journal is read in, newest first to start with.
+  const [sort, setSort] = useState<{ field: string; dir: "asc" | "desc" }>({ field: "date", dir: "desc" });
   const [pages, setPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [journalTotals, setJournalTotals] = useState({ debit: 0, credit: 0 });
@@ -187,8 +189,10 @@ export default function JournalPage() {
     }
     if (movementOnly) params.set("opening", "0");
     if (groupBy) params.set("group", groupBy);
+    params.set("sort", sort.field);
+    params.set("dir", sort.dir);
     return params.toString();
-  }, [companyId, preset, from, to, movementOnly, groupBy]);
+  }, [companyId, preset, from, to, movementOnly, groupBy, sort.field, sort.dir]);
 
   const load = useCallback(async () => {
     if (!companyId) return;
@@ -468,6 +472,39 @@ export default function JournalPage() {
             </div>
           )}
           {loading && <p className="text-sm text-slate-500">{t("ui.loading_2")}</p>}
+          {/* The entries read as cards, not a table, so the order is chosen
+              above the list instead of on column headers. Same rule: the server
+              orders the whole journal, and the arrow says which way. */}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-medium text-slate-500">{t("ui.sortBy")}</span>
+            {([
+              { field: "date", label: t("ui.date"), dates: true },
+              { field: "entryNumber", label: t("ui.entryNumber"), dates: false },
+              { field: "description", label: t("ui.description"), dates: false },
+            ] as const).map(({ field, label, dates }) => {
+              const active = sort.field === field;
+              const arrow = active ? (sort.dir === "asc" ? "▲" : "▼") : "↕";
+              return (
+                <button
+                  key={field}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setSort((current) =>
+                      current.field === field
+                        ? { field, dir: current.dir === "asc" ? "desc" : "asc" }
+                        : { field, dir: dates ? "desc" : "asc" },
+                    );
+                    setPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-medium transition ${active ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
+                >
+                  {label}
+                  <span aria-hidden="true">{arrow}</span>
+                </button>
+              );
+            })}
+          </div>
           {entries.length === 0 && !loading && <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">{t("common.noData")}</p>}
           {entries.map((entry) => (
             <div key={entry.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
