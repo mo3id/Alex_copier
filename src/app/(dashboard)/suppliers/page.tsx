@@ -304,6 +304,7 @@ export default function SuppliersPage() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!form.name.trim() || !form.companyId) {
       setFormError(t("common.required"));

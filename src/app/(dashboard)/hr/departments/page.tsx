@@ -120,6 +120,7 @@ export default function DepartmentsPage() {
   }, [fetchData]);
 
   const handleCreateDept = (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setFormError("");
 
@@ -174,6 +175,7 @@ export default function DepartmentsPage() {
   };
 
   const handleCreateJob = (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setFormError("");
 

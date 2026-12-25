@@ -189,6 +189,7 @@ export default function CopierTests({ customerId, machines = [], defaultEngineer
   };
 
   const handleSave = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setFormError("");
     if (!engineerId) {

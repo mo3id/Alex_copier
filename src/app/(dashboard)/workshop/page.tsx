@@ -376,6 +376,7 @@ export default function WorkshopPage() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setSaving(true);
     try {
@@ -474,6 +475,7 @@ export default function WorkshopPage() {
   };
 
   const handleScrap = async (e: React.FormEvent, machineId: string) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setSaving(true);
     try {

@@ -152,6 +152,7 @@ export default function ProductFormModal({
   if (!open) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setError("");
 

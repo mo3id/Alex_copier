@@ -273,6 +273,7 @@ export default function ProductsPage() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!form.name.trim() || !form.companyId) {
       setError(t("common.required"));

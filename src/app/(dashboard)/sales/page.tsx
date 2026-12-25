@@ -1461,6 +1461,7 @@ export default function SalesPage() {
   };
 
   const handleInterCreate = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     const items = interRows
       .filter((row) => row.productId && row.quantity)

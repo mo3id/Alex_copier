@@ -110,6 +110,7 @@ export default function SalesCategoriesPage() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setSaving(true);
     setFormError("");

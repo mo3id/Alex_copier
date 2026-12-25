@@ -317,6 +317,7 @@ export default function EngineersPage() {
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setSaving(true);
     setFieldErrors({});

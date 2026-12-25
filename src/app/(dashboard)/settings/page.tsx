@@ -260,6 +260,7 @@ setUsersLoaded(true);
   };
 
   const handleSave = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (saving) return;
     // The company list has no empty choice for anyone but a general manager, so
@@ -452,6 +453,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
   };
 
   const handleVatSave = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (vatSaving) return;
     const rate = Number(defaultVatRate);

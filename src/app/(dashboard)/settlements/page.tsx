@@ -187,6 +187,7 @@ export default function SettlementsPage() {
   // Nothing is saved before the window has shown what it will move: the preview
   // runs the same settlement and rolls it back.
   const openImpact = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (impactBusy) return;
     const payload = buildPayload();

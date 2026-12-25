@@ -316,6 +316,7 @@ export default function WorkshopDailyPage() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setFormError("");
     const value = Number(amount);
@@ -416,6 +417,7 @@ export default function WorkshopDailyPage() {
   };
 
   const handleReject = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!rejectTarget) return;
     setRejectError("");
@@ -448,6 +450,7 @@ export default function WorkshopDailyPage() {
   };
 
   const handleReverse = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!reverseTarget) return;
     setReverseError("");
@@ -491,6 +494,7 @@ export default function WorkshopDailyPage() {
   };
 
   const handleClose = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setCloseError("");
     if (!handoverTo.trim()) {
@@ -536,6 +540,7 @@ export default function WorkshopDailyPage() {
 
   // ── التصنيفات ────────────────────────────────────────────────────────────
   const handleCategoryCreate = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setCatError("");
     const name = catName.trim();
@@ -565,6 +570,7 @@ export default function WorkshopDailyPage() {
   };
 
   const handleCategoryRename = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!editingCat) return;
     setCatError("");

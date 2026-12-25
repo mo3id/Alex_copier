@@ -461,6 +461,7 @@ export default function CustomersPage() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!form.name.trim()) {
       setError(t("common.required"));
@@ -666,6 +667,7 @@ export default function CustomersPage() {
   };
 
   const handleLocationSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!selected) return;
     setLocError("");
@@ -805,6 +807,7 @@ export default function CustomersPage() {
   }, [showPaymentModal]);
 
   const handleRecordPayment = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!paymentCustomer) return;
     const amt = parseFloat(paymentAmount);

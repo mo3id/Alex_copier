@@ -147,6 +147,7 @@ export default function AttendancePage() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setFormError("");
 

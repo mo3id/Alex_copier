@@ -85,45 +85,63 @@ function validateControl(control: ValidatableControl): boolean {
   return false;
 }
 
+/**
+ * Walks a submitted form, writes the Arabic message under every refused field
+ * and returns the ones that were refused.
+ */
+export function validateSubmittedForm(form: HTMLFormElement): ValidatableControl[] {
+  const invalid: ValidatableControl[] = [];
+  for (const field of Array.from(form.querySelectorAll<ValidatableControl>(CONTROL_SELECTOR))) {
+    // A field nobody can see cannot be filled in, and blocking the save on it
+    // leaves the reader pressing a button that does nothing: the message lands
+    // next to a control that is hidden behind a step or a closed section.
+    // Hidden controls are skipped.
+    if (field.getClientRects().length === 0) continue;
+    if (!validateControl(field)) invalid.push(field);
+  }
+  return invalid;
+}
+
+/**
+ * Installs the app-wide validator on the document and returns the uninstaller.
+ * Exported so the behaviour itself can be tested without a browser.
+ */
+export function installFormValidation(): () => void {
+  const onSubmit = (event: Event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    const invalid = validateSubmittedForm(form);
+    if (invalid.length) {
+      // Stop the browser's own submit, and stop nothing else: the event keeps
+      // travelling to React, whose onSubmit then sees `defaultPrevented` and
+      // decides. Calling stopPropagation here killed onSubmit for every form in
+      // the app that carries `noValidate`, so a refused field left the button
+      // dead with no request and no message.
+      event.preventDefault();
+      // The message sits under the field: scroll it into view, or the reader
+      // sees a form that simply refused to save.
+      invalid[0].scrollIntoView?.({ block: "center", behavior: "smooth" });
+      invalid[0].focus?.({ preventScroll: true });
+    }
+  };
+  const onInput = (event: Event) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) {
+      validateControl(target);
+    }
+  };
+
+  document.addEventListener("submit", onSubmit, true);
+  document.addEventListener("input", onInput, true);
+  document.addEventListener("change", onInput, true);
+  return () => {
+    document.removeEventListener("submit", onSubmit, true);
+    document.removeEventListener("input", onInput, true);
+    document.removeEventListener("change", onInput, true);
+  };
+}
+
 export default function ArabicFormValidation() {
-  useEffect(() => {
-    const onSubmit = (event: Event) => {
-      const form = event.target;
-      if (!(form instanceof HTMLFormElement)) return;
-      const invalid: ValidatableControl[] = [];
-      for (const field of Array.from(form.querySelectorAll<ValidatableControl>(CONTROL_SELECTOR))) {
-        // A field nobody can see cannot be filled in, and blocking the save on
-        // it leaves the reader pressing a button that does nothing: the message
-        // lands next to a control that is hidden behind a step or a closed
-        // section. Hidden controls are skipped.
-        if (field.getClientRects().length === 0) continue;
-        if (!validateControl(field)) invalid.push(field);
-      }
-      if (invalid.length) {
-        event.preventDefault();
-        event.stopPropagation();
-        // The message sits under the field: scroll it into view, or the reader
-        // sees a form that simply refused to save.
-        invalid[0].scrollIntoView({ block: "center", behavior: "smooth" });
-        invalid[0].focus({ preventScroll: true });
-      }
-    };
-    const onInput = (event: Event) => {
-      const target = event.target;
-      if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) {
-        validateControl(target);
-      }
-    };
-
-    document.addEventListener("submit", onSubmit, true);
-    document.addEventListener("input", onInput, true);
-    document.addEventListener("change", onInput, true);
-    return () => {
-      document.removeEventListener("submit", onSubmit, true);
-      document.removeEventListener("input", onInput, true);
-      document.removeEventListener("change", onInput, true);
-    };
-  }, []);
-
+  useEffect(() => installFormValidation(), []);
   return null;
 }

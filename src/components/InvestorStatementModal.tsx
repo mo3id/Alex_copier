@@ -118,6 +118,7 @@ export default function InvestorStatementModal({
   };
 
   const handleSaveCustomProfit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (savingProfit) return;
     const amt = Number(profitAmount);

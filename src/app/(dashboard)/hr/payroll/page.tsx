@@ -660,6 +660,7 @@ export default function ComprehensivePayrollPage() {
   }, [showCalcModal, showOffCycle, companyOptions.length]);
 
   const handleCalculatePayroll = async (e?: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e?.preventDefault();
     // Every reason to stop is a named message, and the list of reasons lives in
     // one tested place instead of inside the click handler: a stop without a
@@ -1516,6 +1517,7 @@ export default function ComprehensivePayrollPage() {
   // SETTINGS & ACCOUNTS SAVE
   // ─────────────────────────────────────────────
   const handleSaveSettings = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!settings) return;
 

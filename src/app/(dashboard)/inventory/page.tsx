@@ -210,6 +210,7 @@ export default function InventoryPage() {
   const { refresh, refreshing } = useAutoRefresh(fetchInventory, ["inventory", "products", "purchases", "returns", "warehouses", "sales"]);
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     // The rules live in one place and the first one is said out loud: a small
     // red line above a form this long read as a dead button (measured: three

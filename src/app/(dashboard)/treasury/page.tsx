@@ -723,6 +723,7 @@ export default function TreasuryPage() {
   };
 
   const handleVoucherSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!voucherModal || submitting) return;
     setErrorMsg("");
@@ -932,6 +933,7 @@ export default function TreasuryPage() {
   };
 
   const handleTransferSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setErrorMsg("");
     setSubmitting(true);
@@ -992,6 +994,7 @@ export default function TreasuryPage() {
   };
 
   const handleAddTreasury = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setErrorMsg("");
     setSubmitting(true);

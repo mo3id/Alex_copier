@@ -131,6 +131,7 @@ export default function LeavesPage() {
   };
 
   const handleAddSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setFormError("");
 
@@ -206,6 +207,7 @@ export default function LeavesPage() {
   };
 
   const handleRejectSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!showRejectModal) return;
 

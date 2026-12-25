@@ -111,6 +111,7 @@ export default function RecordInvestorPaymentModal({
   const newBalance = balanceBeforeThisPayment - (Number.isFinite(numAmount) ? numAmount : 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (saving || deleting) return;
     setFormError("");

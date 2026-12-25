@@ -200,6 +200,7 @@ export default function ReplaceMachineModal({
 
   const submit = useCallback(
     async (event: React.FormEvent) => {
+      if (event.defaultPrevented) return;
       event.preventDefault();
       if (!companyId) {
         toastError(t("ui.chooseTheCompanyReceivingThe"));

@@ -473,6 +473,7 @@ export default function InvestorsPage() {
     Number(form.investedAmount) < Number(editingInvestor?.investedAmount ?? 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     // 0% is allowed and must save. The warning lives in the form itself, under
     // the field, so the accountant reads it before pressing save; a confirm here

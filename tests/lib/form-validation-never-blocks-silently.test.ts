@@ -19,12 +19,14 @@ describe("the global form validation", () => {
   });
 
   it("brings the refused field and its message into view", () => {
-    expect(validator).toContain('invalid[0].scrollIntoView({ block: "center", behavior: "smooth" });');
-    expect(validator).toContain("invalid[0].focus({ preventScroll: true });");
+    expect(validator).toContain('invalid[0].scrollIntoView?.({ block: "center", behavior: "smooth" });');
+    expect(validator).toContain('invalid[0].focus?.({ preventScroll: true });');
   });
 
-  it("still stops the save and names the field", () => {
+  it("stops the browser's submit but never the event's journey to React", () => {
     expect(validator).toContain("event.preventDefault();");
-    expect(validator).toContain("event.stopPropagation();");
+    // stopPropagation in the capture phase killed onSubmit for every form in
+    // the app: the button looked dead. The handler decides, not the validator.
+    expect(validator).not.toContain("event.stopPropagation();");
   });
 });

@@ -189,6 +189,7 @@ export default function ServiceRequestsPage() {
   useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
   const handleCreate = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!form.customerId || !form.description.trim()) {
       toastError(t("common.required"));

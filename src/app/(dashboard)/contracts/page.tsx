@@ -398,6 +398,7 @@ export default function ContractsPage() {
   useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
   const handleCreate = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!form.companyId || !form.customerId) {
       toastError(t("common.required"));
@@ -425,6 +426,7 @@ export default function ContractsPage() {
   };
 
   const handleUpdate = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!editingId) { setSaving(false); return; }
     setSaving(true);

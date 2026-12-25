@@ -140,6 +140,7 @@ export default function RecordSupplierPaymentModal({
   const newBalance = balanceBeforeThisPayment - (isNaN(numAmount) ? 0 : numAmount);
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setFormError("");
 

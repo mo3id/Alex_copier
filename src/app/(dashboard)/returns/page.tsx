@@ -535,6 +535,7 @@ export default function ReturnsPage() {
   const confirmedReturnPayload = useRef<Record<string, unknown> | null>(null);
 
   const handleCreate = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
 
     const partyId = form.type === "SALE_RETURN" ? form.customerId : form.supplierId;

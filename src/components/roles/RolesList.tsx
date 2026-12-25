@@ -259,6 +259,7 @@ function RoleForm({
   const isEdit = Boolean(role);
 
   const submit = async (event: React.FormEvent) => {
+    if (event?.defaultPrevented) return;
     event.preventDefault();
     setSaving(true);
     try {

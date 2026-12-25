@@ -817,6 +817,7 @@ export default function PurchasesPage() {
   };
 
   const handleInterSave = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!editingIc) return;
     const items = interRows

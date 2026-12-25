@@ -442,6 +442,7 @@ export default function CopierTestsPage() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     const problem = validateForm();
     if (problem) {

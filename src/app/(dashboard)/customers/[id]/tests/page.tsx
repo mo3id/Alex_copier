@@ -260,6 +260,7 @@ export default function CustomerTestsPage() {
   };
 
   const handleSave = async (event: React.FormEvent) => {
+    if (event?.defaultPrevented) return;
     event.preventDefault();
     setFormError("");
 

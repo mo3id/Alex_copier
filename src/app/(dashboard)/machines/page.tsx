@@ -321,6 +321,7 @@ export default function MachinesPage() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
+    if (e?.defaultPrevented) return;
     e.preventDefault();
     setSaving(true);
     try {
