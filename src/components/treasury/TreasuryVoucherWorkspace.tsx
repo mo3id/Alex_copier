@@ -1574,11 +1574,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
               }`}
             >
               {isReceipt ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
-              {submitting
-                ? t("ui.savingAndPosting")
-                : isReceipt
-                  ? t("ui.postTheReceiptVoucher")
-                  : t("ui.postThePaymentVoucher")}
+              {submitting ? t("ui.savingAndPosting") : t("ui.confirmAndPost")}
             </button>
           </div>
         </form>

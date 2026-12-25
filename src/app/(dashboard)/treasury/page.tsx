@@ -2632,7 +2632,7 @@ export default function TreasuryPage() {
                       : "bg-rose-600 hover:bg-rose-700"
                     }`}
                 >
-                  {submitting ? t("ui.saving") : t("ui.saveAndPost")}
+                  {submitting ? t("ui.savingAndPosting") : t("ui.confirmAndPost")}
                 </button>
               </div>
             </form>

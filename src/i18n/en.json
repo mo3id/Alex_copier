@@ -4557,7 +4557,8 @@
     "couldNotUpdateTheNotification": "Could not update the notification just now. Try again.",
     "couldNotLoadTheLastPrice": "Could not load the last recorded price for this item — the current price is shown, the last one is unknown.",
     "couldNotLoadTheTreasuries": "Could not load the treasury list just now — it is empty because the request failed, not because there are none. Reopen the dialog and try again.",
-    "companyMachine": "Company machine"
+    "companyMachine": "Company machine",
+    "confirmAndPost": "Confirm and post"
   },
   "guides": {
     "contentsNav": "Guides contents",
