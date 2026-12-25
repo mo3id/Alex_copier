@@ -1,6 +1,7 @@
 "use client";
 
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { arabicFieldError } from "@/lib/arabic-form-validation";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -400,8 +401,13 @@ export default function ContractsPage() {
   const handleCreate = async (e: React.FormEvent) => {
     if (e?.defaultPrevented) return;
     e.preventDefault();
-    if (!form.companyId || !form.customerId) {
-      toastError(t("common.required"));
+    // A refusal names the field it is about («اختار «الشركة»») instead of a bare
+    // «مطلوب» that leaves the reader hunting the form for the empty box.
+    const refusal =
+      arabicFieldError({ required: true, type: "select-one", label: t("common.company"), value: form.companyId }) ??
+      arabicFieldError({ required: true, type: "select-one", label: t("contracts.selectCustomer"), value: form.customerId });
+    if (refusal) {
+      toastError(refusal);
       return;
     }
     setSaving(true);

@@ -1,6 +1,7 @@
 "use client";
 
 import SortableTh from "@/components/SortableTh";
+import { arabicFieldError } from "@/lib/arabic-form-validation";
 import { useEffect, useMemo, useState } from "react";
 import { successMessage } from "@/lib/success-message";
 import Link from "next/link";
@@ -282,8 +283,12 @@ export default function ProductsPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     if (e?.defaultPrevented) return;
     e.preventDefault();
-    if (!form.name.trim() || !form.companyId) {
-      setError(t("common.required"));
+    // Name the field: «مطلوب» alone was the same word for both.
+    const refusal =
+      arabicFieldError({ required: true, type: "text", label: t("products.name"), value: form.name }) ??
+      arabicFieldError({ required: true, type: "select-one", label: t("common.company"), value: form.companyId });
+    if (refusal) {
+      setError(refusal);
       return;
     }
     setSaving(true);
@@ -497,7 +502,7 @@ export default function ProductsPage() {
               <div className="space-y-1.5">
                 <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-1">{t("products.name")}</label>
                 <input id="product-field-1" type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
-                {error && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
+                {error && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{`اكتب «${t("products.name")}»`}</p>}
                 {hasDuplicateName && (
                   <p className="text-xs text-amber-700" role="status">{duplicateProductMessage(form.name, locale)}</p>
                 )}
@@ -517,7 +522,7 @@ export default function ProductsPage() {
                     <option key={company.id} value={company.id}>{company.nameAr || company.name}</option>
                   ))}
                 </select>
-                {error && !form.companyId && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
+                {error && !form.companyId && <p className="text-xs text-red-600" role="alert">{`اختار «${t("common.company")}»`}</p>}
               </div>
               <div className="space-y-1.5">
                 <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-2">SKU</label>

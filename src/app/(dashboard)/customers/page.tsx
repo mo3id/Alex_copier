@@ -1,6 +1,7 @@
 "use client";
 
 import SortableTh from "@/components/SortableTh";
+import { arabicFieldError } from "@/lib/arabic-form-validation";
 import { formatEgyptDateISO } from "@/lib/datetime";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
@@ -471,7 +472,7 @@ export default function CustomersPage() {
     if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!form.name.trim()) {
-      setError(t("common.required"));
+      setError(arabicFieldError({ required: true, type: "text", label: t("customers.name"), value: form.name }) ?? t("common.required"));
       return;
     }
     // The phone and email rules answer here first, under the field they refuse.
@@ -686,7 +687,7 @@ export default function CustomersPage() {
     if (!selected) return;
     setLocError("");
     if (!locForm.name.trim()) {
-      setLocError(t("common.required"));
+      setLocError(arabicFieldError({ required: true, type: "text", label: t("customers.locationName"), value: locForm.name }) ?? t("common.required"));
       return;
     }
     setSavingLocation(true);
@@ -993,7 +994,7 @@ export default function CustomersPage() {
                 was cleared at the same time, so «حفظ» looked like a dead
                 button. */}
             <FormFieldError id="customer-name-error" message={fieldErrors.name} />
-            {!fieldErrors.name && error && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
+            {!fieldErrors.name && error && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{`اكتب «${t("customers.name")}»`}</p>}
           </div>
           <div className="space-y-1.5 md:col-span-3">
             <label className="block text-sm font-medium text-slate-700">{t("customers.companies")}</label>
@@ -1281,7 +1282,7 @@ export default function CustomersPage() {
                   <div>
                     <label htmlFor="locationName" className="mb-1 block text-sm font-medium">{t("customers.locationName")}</label>
                     <input id="locationName" type="text" value={locForm.name} onChange={(e) => setLocForm({ ...locForm, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
-                    {locError && !locForm.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
+                    {locError && !locForm.name.trim() && <p className="text-xs text-red-600" role="alert">{`اكتب «${t("customers.locationName")}»`}</p>}
                   </div>
                   <div>
                     <label htmlFor="address" className="mb-1 block text-sm font-medium">{t("customers.address")}</label>

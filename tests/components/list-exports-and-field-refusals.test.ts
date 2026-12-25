@@ -30,3 +30,33 @@ describe("a refusal on the service-request form names its field", () => {
     expect(page).not.toContain('toastError(t("common.required"))');
   });
 });
+
+describe("no form answers a bare «مطلوب»", () => {
+  const forms = [
+    "src/app/(dashboard)/contracts/page.tsx",
+    "src/app/(dashboard)/suppliers/page.tsx",
+    "src/app/(dashboard)/products/page.tsx",
+    "src/app/(dashboard)/customers/page.tsx",
+    "src/app/(dashboard)/service-requests/page.tsx",
+  ];
+
+  it("every form names the field it refuses", () => {
+    for (const rel of forms) {
+      expect(read(rel), rel).toContain("arabicFieldError(");
+    }
+  });
+
+  it("the contract form names the company and the customer", () => {
+    const page = read("src/app/(dashboard)/contracts/page.tsx");
+    expect(page).toContain('label: t("common.company")');
+    expect(page).toContain('label: t("contracts.selectCustomer")');
+  });
+
+  it("the inline row refusals name their own field", () => {
+    const expenses = read("src/app/(dashboard)/expenses/page.tsx");
+    expect(expenses).toContain('اختار «${t("ui.expenseCategory")}»');
+    expect(expenses).toContain('اكتب «${t("common.description")}»');
+    const suppliers = read("src/app/(dashboard)/suppliers/page.tsx");
+    expect(suppliers).toContain('اكتب «${t("suppliers.name")}»');
+  });
+});

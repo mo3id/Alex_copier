@@ -1,6 +1,7 @@
 "use client";
 
 import SortableTh from "@/components/SortableTh";
+import { arabicFieldError } from "@/lib/arabic-form-validation";
 import { useEffect, useState } from "react";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
@@ -306,8 +307,12 @@ export default function SuppliersPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     if (e?.defaultPrevented) return;
     e.preventDefault();
-    if (!form.name.trim() || !form.companyId) {
-      setFormError(t("common.required"));
+    // Name the field: «مطلوب» alone was the same word for both.
+    const refusal =
+      arabicFieldError({ required: true, type: "text", label: t("suppliers.name"), value: form.name }) ??
+      arabicFieldError({ required: true, type: "select-one", label: t("common.company"), value: form.companyId });
+    if (refusal) {
+      setFormError(refusal);
       return;
     }
     // The phone and email rules answer here first, under the field they refuse.
@@ -486,7 +491,7 @@ export default function SuppliersPage() {
               required
             />
             <FormFieldError id="supplier-name-error" message={fieldErrors.name} />
-            {!fieldErrors.name && formError && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
+            {!fieldErrors.name && formError && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{`اكتب «${t("suppliers.name")}»`}</p>}
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700" htmlFor="supplier-field-2">{t("suppliers.contactName")}</label>
@@ -515,7 +520,7 @@ export default function SuppliersPage() {
             <select id="company" value={form.companyId} onChange={(e) => setField("companyId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
               <option value="">{t("companies.selectCompany")}</option>{companies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
             </select>
-            {formError && !form.companyId && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
+            {formError && !form.companyId && <p className="text-xs text-red-600" role="alert">{`اختار «${t("common.company")}»`}</p>}
           </div>
           <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end md:col-span-2 lg:col-span-3">
             <button type="button" onClick={() => { setShowForm(false); setEditingId(null); }} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>

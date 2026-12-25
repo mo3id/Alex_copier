@@ -758,7 +758,7 @@ export default function FinancePage() {
                       }}
                     />
                     {invalidRowIndex === index && !row.categoryId && !row.category.trim() && (
-                      <p className="text-xs text-red-600 md:col-span-3" role="alert">{t("common.required")}</p>
+                      <p className="text-xs text-red-600 md:col-span-3" role="alert">{`اختار «${t("ui.expenseCategory")}»`}</p>
                     )}
                     <input
                       type="number"
@@ -784,7 +784,7 @@ export default function FinancePage() {
                       required
                     />
                     {invalidRowIndex === index && !row.description.trim() && (
-                      <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>
+                      <p className="text-xs text-red-600" role="alert">{`اكتب «${t("common.description")}»`}</p>
                     )}
                   </div>
                 </div>
