@@ -7,6 +7,7 @@ import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { egyptDayEnd, egyptDayStart } from "@/lib/datetime";
 import {
   ensureDefaultTreasury,
   postTreasuryTransaction,
@@ -25,8 +26,20 @@ async function GET__raw(request: Request) {
     }
     const { searchParams } = new URL(request.url);
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor, searchParams.get("companyId"));
+    // The period belongs to the query, not to the loaded page: a report that
+    // filtered in the browser only ever covered the rows that had been fetched.
+    const from = (searchParams.get("from") ?? "").trim();
+    const to = (searchParams.get("to") ?? "").trim();
+    const dateFilter = from || to
+      ? {
+          date: {
+            ...(from ? { gte: egyptDayStart(from) } : {}),
+            ...(to ? { lte: egyptDayEnd(to) } : {}),
+          },
+        }
+      : {};
     const expenses = await prisma.expense.findMany({
-      where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
+      where: { ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}), ...dateFilter },
       include: {
         company: true,
         payer: { select: { id: true, name: true } },

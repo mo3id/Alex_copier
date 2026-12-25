@@ -121,10 +121,22 @@ export default function FinancePage() {
   ]);
   const PAGE_SIZE = 25;
 
+  /**
+   * The period travels with the request, so the server returns the whole window
+   * instead of the rows a browser filter happens to have loaded.
+   */
+  const expensePeriodQuery = (from: string, to: string) => {
+    const params = new URLSearchParams();
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    const query = params.toString();
+    return query ? `?${query}` : "";
+  };
+
   const fetchData = useCallback(async () => {
     try {
       const [expenseResult, companyResult, categoryResult] = await Promise.all([
-        apiFetch<Expense[]>("/api/expenses", { action: "load expenses", cache: "no-store" }),
+        apiFetch<Expense[]>(`/api/expenses${expensePeriodQuery(dateFrom, dateTo)}`, { action: "load expenses", cache: "no-store" }),
         apiFetch<Company[]>("/api/companies", { action: "load companies", cache: "no-store" }),
         apiFetch<Category[]>("/api/expense-categories", { action: "load expense categories", cache: "no-store" }),
       ]);
@@ -148,7 +160,7 @@ export default function FinancePage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [dateFrom, dateTo]);
 
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["expenses", "companies"], { immediate: true });
 
