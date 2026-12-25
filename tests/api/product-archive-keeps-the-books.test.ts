@@ -156,6 +156,26 @@ describe("D4: archiving a product with stock on hand", () => {
     );
   });
 
+  it("logs the delete even when no stock went with the product", async () => {
+    // 23:34: a real product with no stock row was deleted and left NO audit row:
+    // claimAudit had switched the automatic one off and the explicit one only ran
+    // when stock was removed. Nothing could be restored from the log.
+    mocks.prisma.product.findUnique.mockResolvedValue({ ...product, isActive: true });
+    mocks.prisma.warehouseInventory.findMany.mockResolvedValue([]);
+    mocks.productUsage.mockResolvedValue({ live: 0, details: [] });
+    const res = await DELETE(del(), params);
+    expect(res.status).toBe(200);
+    expect(mocks.recordAudit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        entity: "Product",
+        entityId: "p1",
+        action: "DELETE",
+        before: expect.objectContaining({ name: "تيست صنف 25/12", companyId: "company1" }),
+      }),
+    );
+  });
+
   it("allows the archive once the stock is off the shelf", async () => {
     mocks.prisma.warehouseInventory.findMany.mockResolvedValue([{ quantity: 0 }]);
     mocks.productUsage.mockResolvedValue({ live: 1, details: [{ key: "sales", label: "فواتير بيع", count: 1 }] });

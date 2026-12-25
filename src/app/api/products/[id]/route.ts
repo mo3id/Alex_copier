@@ -435,23 +435,26 @@ async function DELETE__raw(
     // only what carries no effect: movement history of an empty balance, stock
     // rows at zero, spare-part compatibilities and replacement links. Anything
     // with an effect was counted above and kept the product archived instead.
+    // claimAudit turns OFF the automatic audit row for this entity, so this
+    // explicit one is the only record the delete leaves. Writing it only when
+    // stock went with the product lost the row entirely for a product with no
+    // stock — the product that was deleted by mistake at 23:34 left no data
+    // anywhere and could not be restored from the log. Every product delete is
+    // logged now, with its whole row.
     claimAudit("Product");
     await auditTransaction(async (tx) => {
-      if (Math.abs(onHand) > 0.0005) {
-        // Nothing else records this: the row leaves the warehouse with the
-        // product, so the log has to say how much stock went with it.
-        await recordAudit(tx, {
-          entity: "Product",
-          entityId: id,
-          action: "DELETE",
-          before: existing,
-          after: {
-            ...existing,
-            stockRemoved: onHand,
-            reason: "حذف صنف مؤرشف — تصفية رصيد مخزون بلا صنف في القائمة",
-          },
-        });
-      }
+      await recordAudit(tx, {
+        entity: "Product",
+        entityId: id,
+        action: "DELETE",
+        before: existing,
+        after: {
+          ...existing,
+          ...(Math.abs(onHand) > 0.0005
+            ? { stockRemoved: onHand, reason: "حذف صنف مؤرشف — تصفية رصيد مخزون بلا صنف في القائمة" }
+            : {}),
+        },
+      });
       await tx.stockMovement.deleteMany({ where: { productId: id } });
       await tx.warehouseInventory.deleteMany({ where: { productId: id } });
       await tx.sparePartCompatibility.deleteMany({
