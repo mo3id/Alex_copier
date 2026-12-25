@@ -240,7 +240,15 @@ async function discover() {
     if (!allTest) continue;
     // The opening balances are the owner's own records: a row that any opening
     // movement touches is never a test footprint, whatever else its history says.
-    const touchesOpening = movements.some((m) => /افتتاح/.test(m.notes ?? ""));
+    // Only a movement that still points at a live document counts as an opening
+    // balance: a test round that wrote «رصيد افتتاحي» on its own note and then
+    // deleted its document is test footprint, not the owner's records.
+    const touchesOpening = movements.some(
+      (m) =>
+        /افتتاح/.test(m.notes ?? "") &&
+        !/تيست/.test(m.notes ?? "") &&
+        (!m.referenceId || liveRefs.has(m.referenceId)),
+    );
     if (touchesOpening) continue;
     zeroStock.push({
       id: row.id,
@@ -298,6 +306,30 @@ async function main() {
     ...found.orphanPairs.map((o) => o.id),
   ]);
   line("journal entries", [...journalIds].map((id) => id));
+
+  // The exact list, in one file, so the owner can read every id before anything
+  // is removed.
+  const idsFile = process.env.PURGE_IDS_FILE ?? "/workspace/purge-ids.json";
+  const ids = {
+    generatedAt: new Date().toISOString(),
+    mode: APPLY ? "apply" : "dry-run",
+    zeroStockRows: found.zeroStock.map((r) => ({ inventoryRowId: r.id, label: r.label, warehouseId: r.warehouseId, productId: r.productId, movementIds: r.movementIds })),
+    workshopBook: found.workshopBook?.id ?? null,
+    workshopTransactions: found.workshopBook?.transactions.map((t) => t.id) ?? [],
+    customers: found.customers.map((r) => r.id),
+    suppliers: found.suppliers.map((r) => r.id),
+    products: found.products.map((r) => r.id),
+    salesOrders: found.orders.map((r) => r.id),
+    purchaseOrders: found.purchases.map((r) => r.id),
+    expenses: found.expenses.map((r) => r.id),
+    customerPayments: found.payments.map((r) => r.id),
+    treasuryVouchers: found.vouchers.map((r) => r.voucherNumber),
+    journalEntries: [...new Set([...found.journal, ...found.orphan, ...found.orphanPairs].map((e) => e.id))],
+    payrollRuns: found.payrollRuns.map((r) => r.id),
+  };
+  const fs = await import("node:fs");
+  fs.writeFileSync(idsFile, JSON.stringify(ids, null, 1));
+  console.log(`\nids written to ${idsFile}`);
 
   console.log("\n— verification it will print after the purge —");
   console.log(JSON.stringify(before, null, 1));
