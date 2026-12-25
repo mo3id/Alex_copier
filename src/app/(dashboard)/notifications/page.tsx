@@ -18,6 +18,8 @@ import {
 import FilterSelect from "@/components/FilterSelect";
 import Pagination from "@/components/Pagination";
 import PrinterLoader from "@/components/PrinterLoader";
+import { useToast } from "@/components/UIProvider";
+import { apiErrorMessage } from "@/lib/api-client";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
@@ -108,6 +110,7 @@ function relativeTime(value: string, locale: string) {
 
 export default function NotificationsPage() {
   const { t, locale, dir } = useI18n();
+  const toast = useToast();
   const router = useRouter();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -159,21 +162,41 @@ export default function NotificationsPage() {
   }, [page, statusFilter, typeFilter, categoryFilter]);
 
   const markAsRead = async (id: string, read: boolean) => {
-    await fetch(`/api/notifications/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ read }),
-    });
+    // A refused or dropped update used to leave the row unread with nothing
+    // said: the reader clicks «علّم كمقروء» and the dot stays.
+    try {
+      const res = await fetch(`/api/notifications/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ read }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        toast.error(apiErrorMessage(data, t));
+        return;
+      }
+    } catch {
+      toast.error(t("ui.couldNotUpdateTheNotification"));
+    }
     refresh();
     notifyDataChanged(["notifications"]);
   };
 
   const markAllAsRead = async () => {
-    await fetch("/api/notifications", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ markAllAsRead: true }),
-    });
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markAllAsRead: true }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        toast.error(apiErrorMessage(data, t));
+        return;
+      }
+    } catch {
+      toast.error(t("ui.couldNotUpdateTheNotification"));
+    }
     refresh();
     notifyDataChanged(["notifications"]);
   };

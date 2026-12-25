@@ -105,7 +105,12 @@ export default function RecordSupplierPaymentModal({
         const list: TreasuryOption[] = Array.isArray(data) ? data : data.treasuries ?? [];
         setTreasuries(list);
       })
-      .catch(() => {});
+      .catch(() => {
+        // The treasury list is what the payment comes out of: an empty dropdown
+        // with nothing said looks like «no treasuries» instead of «the request
+        // failed».
+        toastError(t("ui.couldNotLoadTheTreasuries"));
+      });
     return () => {
       alive = false;
     };

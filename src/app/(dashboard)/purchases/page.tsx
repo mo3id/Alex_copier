@@ -192,6 +192,9 @@ export default function PurchasesPage() {
   const [warehouses, setWarehouses] = useState<{ id: string; name: string; companyId: string; isMain: boolean }[]>([]);
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
   const [priceHistoryLoading, setPriceHistoryLoading] = useState<Record<string, boolean>>({});
+  // Whether the last-price lookup failed: a dropped request must not read as
+  // «no previous price», which is a different fact.
+  const [priceHistoryFailed, setPriceHistoryFailed] = useState(false);
   const [page, setPage] = useState(1);
   // The order the whole list is read in, newest first to start with.
   const [sort, setSort] = useState<{ field: string; dir: "asc" | "desc" }>({ field: "createdAt", dir: "desc" });
@@ -484,7 +487,9 @@ export default function PurchasesPage() {
           })
         );
       })
-      .catch(() => {})
+      .catch(() => {
+        setPriceHistoryFailed(true);
+      })
       .finally(() => {
         setPriceHistoryLoading((prev) => {
           const next = { ...prev };
@@ -1129,6 +1134,9 @@ export default function PurchasesPage() {
                         )}
                         {!phLoading && ph && !lastPurchase && (
                           <span className="text-sm text-slate-400">{t("ui.thisProductHasNoPurchase")}</span>
+                        )}
+                        {!phLoading && !ph && priceHistoryFailed && (
+                          <span className="text-sm font-medium text-rose-600">{t("ui.couldNotLoadTheLastPrice")}</span>
                         )}
                       </div>
                     )}

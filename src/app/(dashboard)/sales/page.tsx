@@ -339,6 +339,9 @@ export default function SalesPage() {
   const [formFieldErrors, setFormFieldErrors] = useState<{ company?: string; customer?: string; treasury?: string; items?: string; tradeIn?: string; discount?: string }>({});
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
   const [priceHistoryLoading, setPriceHistoryLoading] = useState<Record<string, boolean>>({});
+  // Whether the last-price lookup failed. A dropped request used to look exactly
+  // like «no previous price», which is a different fact.
+  const [priceHistoryFailed, setPriceHistoryFailed] = useState(false);
   const [showInterForm, setShowInterForm] = useState(false);
   const [interForm, setInterForm] = useState(makeBlankInterForm);
   const [treasuries, setTreasuries] = useState<Treasury[]>([]);
@@ -891,7 +894,9 @@ export default function SalesPage() {
       .then((data) => {
         if (data?.prices) setPriceHistory((prev) => ({ ...prev, ...data.prices }));
       })
-      .catch(() => {})
+      .catch(() => {
+        setPriceHistoryFailed(true);
+      })
       .finally(() => {
         setPriceHistoryLoading((prev) => {
           const next = { ...prev };
@@ -2115,6 +2120,9 @@ export default function SalesPage() {
                         )}
                         {!phLoading && ph && ph.lastSalePrice == null && ph.lastPurchasePrice == null && (
                           <span className="text-sm text-slate-400">{t("ui.noPreviousPriceRecord")}</span>
+                        )}
+                        {!phLoading && !ph && priceHistoryFailed && (
+                          <span className="text-sm font-medium text-rose-600">{t("ui.couldNotLoadTheLastPrice")}</span>
                         )}
                       </div>
                     )}
