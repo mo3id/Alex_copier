@@ -121,7 +121,7 @@ describe("POST /api/returns/preview", () => {
       expect.arrayContaining([expect.objectContaining({ label: "إجمالي المرتجع", value: 300, emphasis: true })]),
     );
     const stock = data.effects.find((line: { label: string }) => line.label.includes("درام MP3055"));
-    expect(stock).toMatchObject({ before: 4, after: 6, note: "بيتحرك عند اعتماد المرتجع" });
+    expect(stock).toMatchObject({ before: 4, after: 6, note: "بيرجع للمخزن عند اعتماد المرتجع" });
     const debt = data.effects.find((line: { label: string }) => line.label.includes("رصيد العميل"));
     expect(debt).toMatchObject({ before: 1000, after: 700 });
     expect(data.warnings.join(" ")).toContain("بانتظار الاعتماد");
@@ -160,5 +160,74 @@ describe("POST /api/returns/preview", () => {
     const res = await post(body);
     expect(res.status).toBe(400);
     expect((await res.json()).code).toBe("EXCEEDS_SOLD_QUANTITY");
+  });
+});
+
+/**
+ * مرتجع الشراء: البضاعة بتخرج، والمورد بيتخصم منه.
+ *
+ * The preview drew a purchase return as stock coming IN (1.00 ← 2.00) while
+ * approving it took stock out (7 → 6), and it never mentioned the supplier's
+ * balance at all although the approval relieved it (150 → 0). A preview that
+ * contradicts the save is worse than no preview: it is a promise about money.
+ */
+describe("POST /api/returns/preview — purchase return", () => {
+  const purchaseBody = {
+    companyId: "company1",
+    type: "PURCHASE_RETURN",
+    supplierId: "sup1",
+    purchaseOrderId: "po1",
+    items: [{ productId: "p1", quantity: 1, unitPrice: 150, purchaseOrderItemId: "poi1" }],
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.action.mockResolvedValue({ id: "u1", role: "GENERAL_MANAGER", companyId: null, companyAccessIds: [] });
+    mocks.transaction.mockImplementation(async (fn: (t: unknown) => Promise<unknown>) => {
+      try {
+        return await fn(tx);
+      } catch (error) {
+        if ((error as Error).message === "PREVIEW_ROLLBACK") return undefined;
+        throw error;
+      }
+    });
+    tx.supplier.findUnique = vi.fn(async () => ({ name: "مورد الحبر", ledgers: [{ balance: 150 }] }));
+    tx.warehouseInventory.findMany = vi.fn(async () => [{ productId: "p1", warehouseId: "w1", quantity: 7 }]);
+    mocks.create.mockImplementation(async () =>
+      NextResponse.json(
+        {
+          id: "r2",
+          returnNumber: "PRET-2026-0001",
+          items: [{ id: "r2", returnNumber: "PRET-2026-0001", productId: "p1", quantity: 1, total: 150, warehouseId: "w1" }],
+        },
+        { status: 201 },
+      ),
+    );
+  });
+
+  it("takes the stock out, exactly as approving the return does", async () => {
+    const data = await post(purchaseBody).then((res) => res.json());
+    expect(data.kind).toBe("مرتجع شراء");
+    const stock = data.effects.find((line: { label: string }) => line.label.includes("درام MP3055"));
+    expect(stock).toMatchObject({ before: 7, after: 6 });
+    expect(stock.note).toContain("بيخرج من المخزن");
+  });
+
+  it("shows the supplier's balance coming down by the return's value", async () => {
+    const data = await post(purchaseBody).then((res) => res.json());
+    const supplier = data.effects.find((line: { label: string }) => line.label.includes("رصيد المورد"));
+    expect(supplier).toMatchObject({ before: 150, after: 0 });
+  });
+
+  it("keeps the same direction as the approval, so the two cannot drift apart", async () => {
+    const fs = await import("node:fs");
+    const approve = fs.readFileSync("src/app/api/returns/[id]/route.ts", "utf8");
+    const preview = fs.readFileSync("src/app/api/returns/preview/route.ts", "utf8");
+    // The approval removes the quantity from the shelf for a purchase return...
+    expect(approve).toContain("movementType: \"PURCHASE_RETURN_OUT\"");
+    expect(approve).toContain("data: { quantity: available - existing.quantity }");
+    // ...and the preview must show a decrease for that same type.
+    expect(preview).toContain('const stockSign = type === "PURCHASE_RETURN" ? -1 : 1;');
+    expect(preview).toContain("after: before + stockSign * quantity");
   });
 });

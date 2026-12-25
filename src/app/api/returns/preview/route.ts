@@ -42,7 +42,14 @@ async function POST__raw(request: Request) {
           ? await tx.customer.findUnique({ where: { id: customerId }, select: { name: true, remainingDebt: true } })
           : null
         : supplierId
-          ? await tx.supplier.findUnique({ where: { id: supplierId }, select: { name: true } })
+          ? await tx.supplier.findUnique({
+              where: { id: supplierId },
+              // The supplier card has no balance of its own: the running balance
+              // lives on the ledger row for this company, and approving a
+              // purchase return relieves it. Reading only the name left the
+              // preview silent about money that really moves.
+              select: { name: true, ledgers: { where: { companyId }, select: { balance: true } } },
+            })
           : null;
     const productsBefore = await tx.product.findMany({
       where: { id: { in: productIds } },
@@ -102,16 +109,22 @@ async function POST__raw(request: Request) {
       );
 
     const total = rows.reduce((sum, row) => sum + Number(row.total ?? 0), 0);
+    // Which way the shelf moves depends on the return, and the sign is the whole
+    // point of the preview: a sale return brings goods back in, a purchase
+    // return sends them out to the supplier. Both used to be drawn as an
+    // increase, so a purchase return promised stock it was about to remove.
+    const stockSign = type === "PURCHASE_RETURN" ? -1 : 1;
     const effects = rows.map((row) => {
       const product = productsBefore.find((item) => item.id === row.productId);
       const lineWarehouse = lineWarehouses.find((item) => item.id === row.warehouseId) ?? null;
       const store = lineWarehouse ?? mainWarehouse;
       const before = stockOf(store?.id ?? null, row.productId);
+      const quantity = Number(row.quantity ?? 0);
       return {
         label: `مخزون ${product?.name ?? ""} في ${store?.name ?? "المستودع الرئيسي"}`,
         before,
-        after: before + Number(row.quantity ?? 0),
-        note: "بيتحرك عند اعتماد المرتجع",
+        after: before + stockSign * quantity,
+        note: type === "PURCHASE_RETURN" ? "بيخرج من المخزن عند اعتماد المرتجع" : "بيرجع للمخزن عند اعتماد المرتجع",
       };
     });
     if (type === "SALE_RETURN" && partyBefore && "remainingDebt" in partyBefore) {
@@ -119,6 +132,17 @@ async function POST__raw(request: Request) {
         label: "رصيد العميل (المديونية)",
         before: money(Number(partyBefore.remainingDebt ?? 0)),
         after: money(Number(partyBefore.remainingDebt ?? 0) - total),
+        note: "بيتحرك عند اعتماد المرتجع",
+      });
+    }
+    if (type === "PURCHASE_RETURN" && partyBefore && "ledgers" in partyBefore) {
+      // A purchase return relieves what the company owes the supplier, the same
+      // way the approval does.
+      const before = money(Number(partyBefore.ledgers?.[0]?.balance ?? 0));
+      effects.push({
+        label: "رصيد المورد (اللي علينا له)",
+        before,
+        after: money(before - total),
         note: "بيتحرك عند اعتماد المرتجع",
       });
     }
