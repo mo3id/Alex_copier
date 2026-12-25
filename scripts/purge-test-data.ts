@@ -71,6 +71,31 @@ async function discover() {
     include: { transactions: true },
   });
 
+  // A payroll run the tester created: never locked and never paid out, and
+  // either labelled «تيست» or sitting in the test month. A run that moved cash
+  // is never in this list — a payout leaves the treasury, and erasing the sheet
+  // would leave the money without a document.
+  const payrollRuns = await prisma.payrollRun.findMany({
+    where: {
+      disbursedAt: null,
+      status: { in: ["DRAFT", "CALCULATED", "APPROVED"] },
+      OR: [
+        { notes: { contains: TEST } },
+        { Period: { month: 12, year: 2026 } },
+      ],
+    },
+    select: {
+      id: true,
+      status: true,
+      scopeKey: true,
+      totalNet: true,
+      journalEntryId: true,
+      companyId: true,
+      Period: { select: { id: true, month: true, year: true } },
+      Items: { select: { id: true } },
+    },
+  });
+
   const [customers, suppliers, products, orders, purchases, expenses, payments, vouchers, orphan] = await Promise.all([
     prisma.customer.findMany({ where: { OR: [{ name: { contains: TEST } }, { companyName: { contains: TEST } }] }, select: { id: true, name: true, remainingDebt: true } }),
     prisma.supplier.findMany({ where: { name: { contains: TEST } }, select: { id: true, name: true } }),
@@ -102,6 +127,7 @@ async function discover() {
     ...customers.map((r) => r.id),
     ...suppliers.map((r) => r.id),
     ...(workshopBook ? [workshopBook.id] : []),
+    ...payrollRuns.map((r) => r.id),
   ];
   const journal = await prisma.journalEntry.findMany({
     where: {
@@ -176,7 +202,7 @@ async function discover() {
     }
   }
 
-  return { workshopBook, customers, suppliers, products, orders, purchases, expenses, payments, vouchers, orphan, journal, orphanPairs };
+  return { workshopBook, customers, suppliers, products, orders, purchases, expenses, payments, vouchers, orphan, journal, orphanPairs, payrollRuns };
 }
 
 async function main() {
@@ -201,6 +227,12 @@ async function main() {
   line("customer payments", found.payments.map((r) => `${r.id} ${money(Number(r.amount))} ${r.notes ?? ""}`));
   line("treasury vouchers", found.vouchers.map((r) => `${r.voucherNumber} ${r.direction} ${money(Number(r.amount))} ${r.description}${r.reversedTransactionId ? " [عكس]" : ""}${r.isDeleted ? " [محذوف]" : ""}`));
   line("orphan entry + correction", found.orphan.map((r) => `${r.entryNumber} ${r.referenceType}`));
+  line(
+    "payroll runs (never locked, never paid)",
+    found.payrollRuns.map(
+      (r) => `${r.id} ${r.Period.month}/${r.Period.year} ${r.scopeKey} ${r.status} net ${money(Number(r.totalNet))} items ${r.Items.length}${r.journalEntryId ? " [قيد استحقاق]" : ""}`,
+    ),
+  );
   line(
     "journal pairs whose document is gone (tonight's test window)",
     found.orphanPairs.map(
@@ -257,6 +289,27 @@ async function main() {
       ]),
     ];
     if (journalIds.length) {
+      // A cancelled payroll run leaves its items, the advances, loans, bonuses
+      // and penalties it booked, and the accrual entry it posted. Children
+      // first, then the run, then the period if it is left with no runs.
+      const payrollRunIds = found.payrollRuns.map((r) => r.id);
+      const payrollItemIds = found.payrollRuns.flatMap((r) => r.Items.map((i) => i.id));
+      if (payrollItemIds.length) {
+        await tx.payrollItemComponent.deleteMany({ where: { payrollItemId: { in: payrollItemIds } } });
+        await tx.employeeAdvanceSchedule.deleteMany({ where: { payrollItemId: { in: payrollItemIds } } });
+        await tx.loanInstallment.deleteMany({ where: { payrollItemId: { in: payrollItemIds } } });
+        await tx.employeeBonus.deleteMany({ where: { payrollItemId: { in: payrollItemIds } } });
+        await tx.employeePenalty.deleteMany({ where: { payrollItemId: { in: payrollItemIds } } });
+        await tx.payrollItem.deleteMany({ where: { id: { in: payrollItemIds } } });
+      }
+      if (payrollRunIds.length) {
+        await tx.payrollRun.deleteMany({ where: { id: { in: payrollRunIds } } });
+        const periodIds = found.payrollRuns.map((r) => r.Period.id);
+        const stillUsed = await tx.payrollRun.findMany({ where: { periodId: { in: periodIds } }, select: { periodId: true } });
+        const used = new Set(stillUsed.map((r) => r.periodId));
+        const unused = periodIds.filter((id) => !used.has(id));
+        if (unused.length) await tx.payrollPeriod.deleteMany({ where: { id: { in: unused } } });
+      }
       await tx.journalEntryItem.deleteMany({ where: { journalEntryId: { in: journalIds } } });
       await tx.journalEntry.deleteMany({ where: { id: { in: journalIds } } });
     }
