@@ -698,7 +698,11 @@ export default function ProductsPage() {
                 paged.map((product) => (
                   <tr key={product.id} className={`transition hover:bg-slate-50 ${product.isActive ? "" : "opacity-60"}`}>
                     <td className="px-4 py-3 text-sm font-medium text-slate-800">
-                      <button onClick={() => setViewProduct(product)} className="text-blue-700 hover:underline">
+                      <button
+                        onClick={() => setViewProduct(product)}
+                        className="block max-w-[18rem] truncate text-start text-blue-700 hover:underline"
+                        title={product.name}
+                      >
                         {product.name}
                       </button>
                     </td>

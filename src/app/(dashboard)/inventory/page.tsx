@@ -22,6 +22,7 @@ import { firstStockMovementError, validateStockMovementForm, type StockMovementE
 import { AlertTriangle, Boxes, Package, Plus, Save, Trash2, TrendingDown, Warehouse, X } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
 import SelectWithAdd from "@/components/SelectWithAdd";
+import NameText from "@/components/NameText";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
@@ -570,7 +571,9 @@ export default function InventoryPage() {
               )}
                 {paged.map((item) => (
                   <tr key={item.id} className="transition hover:bg-slate-50">
-                    <td className="px-4 py-3 text-sm font-medium text-slate-800">{item.product?.name || item.productId}</td>
+                    <td className="px-4 py-3 text-sm font-medium text-slate-800">
+                      <NameText text={item.product?.name || item.productId} maxWidth="16rem" />
+                    </td>
                     <td className="px-4 py-3 text-sm text-slate-600">{item.warehouse?.name || item.warehouseId}</td>
                     <td className="px-4 py-3 text-sm">
                       {/* Negative is its own state, not "low": the balance is a real

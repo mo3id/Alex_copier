@@ -98,3 +98,13 @@ describe("the journal says which company's books are on screen", () => {
     expect(page).toContain('t("ui.changeTheCompanyFromTheListAbove")');
   });
 });
+
+describe("a long name cannot push the table around", () => {
+  it("the list cells truncate and keep the whole name in a tooltip", () => {
+    const inventory = fs.readFileSync(path.join(process.cwd(), "src/app/(dashboard)/inventory/page.tsx"), "utf8");
+    const products = fs.readFileSync(path.join(process.cwd(), "src/app/(dashboard)/products/page.tsx"), "utf8");
+    expect(inventory).toContain("<NameText text=");
+    expect(products).toContain("max-w-[18rem] truncate");
+    expect(products).toContain("title={product.name}");
+  });
+});
