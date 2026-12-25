@@ -9,6 +9,7 @@ import Pagination from "@/components/Pagination";
 import { formatNumberAr } from "@/lib/format-number";
 import JournalEntryDeleteDialog from "@/components/accounting/JournalEntryDeleteDialog";
 import { afterEntryDeleted } from "@/lib/journal-list-state";
+import { isReversalReferenceType } from "@/lib/journal-reversal-entry";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { exportRowsToCsv } from "@/lib/csv";
 import { useI18n } from "@/i18n/context";
@@ -159,6 +160,9 @@ export default function JournalPage() {
     openingDebit: 0, openingCredit: 0, movementDebit: 0, movementCredit: 0, closingDebit: 0, closingCredit: 0,
   });
   const [movementOnly, setMovementOnly] = useState(false);
+  // Off by default: the reversal half stays in the books, it is only folded out
+  // of the list so a day of movements reads without a pair per deleted document.
+  const [hideReversals, setHideReversals] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -200,11 +204,12 @@ export default function JournalPage() {
       params.set("period", preset);
     }
     if (movementOnly) params.set("opening", "0");
+    if (hideReversals) params.set("hideReversals", "1");
     if (groupBy) params.set("group", groupBy);
     params.set("sort", sort.field);
     params.set("dir", sort.dir);
     return params.toString();
-  }, [companyId, preset, from, to, movementOnly, groupBy, sort.field, sort.dir]);
+  }, [companyId, preset, from, to, movementOnly, hideReversals, groupBy, sort.field, sort.dir]);
 
   const load = useCallback(async () => {
     if (!companyId) return;
@@ -491,6 +496,15 @@ export default function JournalPage() {
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <span className="rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">{t("ui.p1EntriesPageP2Of", { p1: total, p2: page, p3: pages })}</span>
+            <button
+              type="button"
+              aria-pressed={hideReversals}
+              onClick={() => { setHideReversals((current) => !current); setPage(1); }}
+              title="القيود العكسية بتفضل في الدفاتر — ده بيخفيها من القايمة بس"
+              className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${hideReversals ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
+            >
+              إخفاء القيود الملغاة
+            </button>
             <span className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-800">
               {t("ui.totalDebitCredit")}: <span className="font-bold tabular-nums">{formatNumberAr(journalTotals.debit)}</span> / <span className="font-bold tabular-nums">{formatNumberAr(journalTotals.credit)}</span>
             </span>
@@ -570,6 +584,14 @@ export default function JournalPage() {
                   <span className="font-semibold text-slate-800">{entry.entryNumber}</span>
                   <span className="mx-2 text-slate-300">·</span>
                   <span className="text-sm text-slate-700">{entry.description}</span>
+                  {/* The reversal half of a deleted or edited document: say so on
+                      the row, so the pair reads as one story and not as a second
+                      movement. The document's number is in the description. */}
+                  {isReversalReferenceType(entry.referenceType) && (
+                    <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                      عكس قيد
+                    </span>
+                  )}
                 </div>
                 <span className="flex items-center gap-2">
                   <span className="rounded-md bg-white px-2 py-0.5 text-xs text-slate-500 ring-1 ring-slate-200">

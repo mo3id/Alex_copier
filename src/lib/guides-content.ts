@@ -91,6 +91,24 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         note: "مطبقة على: تعديل/حذف سند خزينة، تعديل/حذف فاتورة، إعادة بناء قيد رواتب، حذف سلفة، وإلغاء تسوية. الاستثناء الوحيد: «حذف قيد» من شاشة اليومية، لقيد مالوش مستند يرد عليه — بسبب مكتوب وسطر تدقيق كامل قبل الحذف (شوف «حذف قيد» تحت).",
       },
       {
+        id: "reversals-stay-in-the-journal",
+        category: "المحاسبة",
+        title: "حذف مستند بيسيب أصله وعكسه — والميزان ما بيتأثرش",
+        summary: "لما تحذف أو تعدّل مستند مرحّل (فاتورة بيع، فاتورة شراء، مرتجع، سند خزينة، مصروف، تسوية)، القيد الأصلي بيفضل في الدفاتر وجنبه قيد عكس واحد بالسبب ورقم المستند. الصافي على كل حساب بيرجع صح، والميزان ما بيتأثرش، والتاريخ بيفضل مقروء.",
+        screens: ["دفتر اليومية وميزان المراجعة"],
+        steps: [
+          "احذف المستند من شاشته — بيحصل في نفس العملية: القيد العكسي بيتكتب مع الحذف.",
+          "افتح دفتر اليومية: القيد العكسي عليه شارة «عكس قيد»، ووصفه بيقول المستند ورقمه (مثال: «حذف فاتورة الشراء PO-2026-0001»).",
+          "لو مش عايز تشوف الأزواج في القراءة اليومية، اضغط «إخفاء القيود الملغاة» — ده بيخفيها من القايمة بس، والقيود نفسها باقية في الدفاتر والتقارير.",
+        ],
+        effects: [
+          "الأصل + العكس صافيهم صفر، فميزان المراجعة وأرصدة الحسابات زي ما هما قبل الحذف.",
+          "سطر التدقيق بيحمل المستند كامل قبل الحذف، وسطر قيد العكس بيحمل السبب ورقم المستند.",
+          "مفيش مستند بيسيب أكتر من قيد عكس واحد — العكس المزدوج عيب واتصلح.",
+        ],
+        note: "لو محتاج تشيل قيد فعلاً (قيد يتيم مالوش مستند)، المسار هو «حذف قيد» من شاشة اليومية — للمدير العام ومدير الشركة والمحاسب، بسبب مكتوب وسطر تدقيق كامل.",
+      },
+      {
         id: "cash-box-account-link",
         category: "المحاسبة",
         title: "ربط الخزائن بحساب في دليل الحسابات",
@@ -2312,6 +2330,24 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "The trial balance stays balanced after every operation.",
         ],
         note: "Applied to: editing or deleting a treasury voucher, editing or deleting an invoice, rebuilding a payroll entry, cancelling an advance, and un-verifying a settlement. The one exception: «Delete entry» on the journal screen, for an entry no document answers — a written reason and a full audit row before the row goes (see «Delete entry» below).",
+      },
+      {
+        id: "reversals-stay-in-the-journal",
+        category: "Accounting",
+        title: "Deleting a document leaves its entry and one reversal — the balance does not move",
+        summary: "Deleting or editing a posted document (sales invoice, purchase invoice, return, treasury voucher, expense, settlement) keeps the original entry in the ledger with one reversal beside it, carrying the reason and the document number. Every account's net returns to what it should be, the trial balance does not move, and the history stays readable.",
+        screens: ["Journal and trial balance"],
+        steps: [
+          "Delete the document from its own screen; the reversal is written in the same operation.",
+          "Open the journal: the reversal row carries an «عكس قيد» badge and its description names the document and its number (for example «حذف فاتورة الشراء PO-2026-0001»).",
+          "If you do not want the pairs in your daily reading, press «إخفاء القيود الملغاة»: it folds them out of the list only — the entries stay in the books and in every report.",
+        ],
+        effects: [
+          "Original plus reversal net to zero, so the trial balance and the account balances are what they were before the delete.",
+          "The audit row carries the whole document before it goes, and the reversal carries the reason and the document number.",
+          "No document leaves more than one reversal — a doubled reversal is a defect and was fixed.",
+        ],
+        note: "To actually remove an entry (an orphan no document answers), the path is «حذف قيد» on the journal screen: general manager, company manager and accountant, with a written reason and a full audit row.",
       },
       {
         id: "cash-box-account-link",

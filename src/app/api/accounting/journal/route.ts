@@ -81,7 +81,22 @@ async function GET__raw(request: Request) {
   // printed sheet all describe the same dates.
   const period = resolvePeriod(searchParams);
   const range = periodWhere(period);
-  const where = { companyId, ...(range ? { date: range } : {}) };
+  // «إخفاء القيود الملغاة»: the reversal half of every deleted or edited document
+  // stays in the ledger (that is the audit trail) but can be folded out of the
+  // list, so the day's movements read cleanly. Off by default.
+  const hideReversals = searchParams.get("hideReversals") === "1";
+  const where = {
+    companyId,
+    ...(range ? { date: range } : {}),
+    ...(hideReversals
+      ? {
+          OR: [
+            { referenceType: null },
+            { NOT: { referenceType: { contains: "REVERSAL", mode: "insensitive" as const } } },
+          ],
+        }
+      : {}),
+  };
 
   const sort = resolveSort(searchParams, JOURNAL_SORT_FIELDS, { field: "date", dir: "desc" });
   const orderBy = orderByOf(sort, {
