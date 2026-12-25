@@ -670,6 +670,13 @@ export interface StockWithoutValueRow {
   value: number;
   /** Why the row is on the list. */
   reason: "no-cost" | "no-entry" | "no-movement";
+  /**
+   * The product behind this row is archived (or gone from the catalogue): the
+   * stock sits in a warehouse nobody can sell from, and no product screen shows
+   * it. That is a different problem from "no book value yet", and the reader has
+   * to be able to tell the two apart.
+   */
+  productArchived: boolean;
 }
 
 /**
@@ -695,7 +702,7 @@ export async function loadStockWithoutValue(companyId?: string | null): Promise<
       productId: true,
       warehouseId: true,
       quantity: true,
-      product: { select: { name: true, sku: true, purchasePrice: true } },
+      product: { select: { name: true, sku: true, purchasePrice: true, isActive: true } },
       warehouse: { select: { name: true, company: { select: { id: true, name: true, nameAr: true } } } },
     },
   });
@@ -769,6 +776,9 @@ export async function loadStockWithoutValue(companyId?: string | null): Promise<
       unitCost,
       value: Math.round(Number(row.quantity) * unitCost * 100) / 100,
       reason,
+      // A missing product is the same orphan as an archived one: the row names
+      // something the catalogue no longer holds.
+      productArchived: !row.product || row.product.isActive === false,
     });
   }
   return rows.sort((a, b) => b.value - a.value);

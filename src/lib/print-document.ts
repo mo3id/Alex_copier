@@ -309,6 +309,22 @@ export function buildPrintTable(
     hour: "2-digit",
     minute: "2-digit",
   });
+  // Every sheet carries the same three facts a reader looks for: the period, when
+  // it was printed, and which page of how many. Reports supplied the period and
+  // the lists did not, so a list printed with a row count and nothing else. The
+  // missing two are added here, once, for every document this builder makes.
+  const headerMeta: PrintMetaField[] = [...meta];
+  const hasField = (label: string) => headerMeta.some((field) => field.label.trim() === label);
+  if (!hasField(locale === "en" ? "Period" : "الفترة")) {
+    headerMeta.push({
+      label: locale === "en" ? "Period" : "الفترة",
+      value: locale === "en" ? "As filtered on the screen" : "حسب فلتر الشاشة",
+    });
+  }
+  if (!hasField(locale === "en" ? "Printed at" : "تاريخ الطباعة")) {
+    headerMeta.push({ label: locale === "en" ? "Printed at" : "تاريخ الطباعة", value: printedAt });
+  }
+
   const footerLabel = (page: number) =>
     `<div class="foot"><span>${escapeHtml(title)}</span><span>${escapeHtml(printedAt)}</span><span class="p">${escapeHtml(
       locale === "en" ? `Page ${page} of ${pageCount}` : `صفحة ${page} من ${pageCount}`,
@@ -354,7 +370,7 @@ td.cut { white-space: normal; overflow-wrap: anywhere; }
 .sheet:last-of-type { break-after: auto; }
 .foot { display: flex; justify-content: space-between; gap: 4mm; margin-block-start: 3mm; padding-block-start: 2mm; border-top: 1px solid #b9c7d1; font-size: 9.5pt; color: #4a6076; }
 .foot .p { font-weight: 700; color: #17283a; }
-</style></head><body><h1>${escapeHtml(title)}</h1>${metaBlock(meta)}${body}</body></html>`;
+</style></head><body><h1>${escapeHtml(title)}</h1>${metaBlock(headerMeta)}${body}</body></html>`;
 }
 
 /**

@@ -386,7 +386,15 @@ async function DELETE__raw(
       );
     }
 
-    const usage = usageBefore;
+    // Leftover stock on an archived product is the thing being cleared, not a
+    // record holding it: counting it as "still in use" is what answered «هيتأرشف»
+    // to a delete that was meant to clear it.
+    const usage = leftoverOnArchived
+      ? (() => {
+          const details = usageBefore.details.filter((detail) => detail.key !== "stock");
+          return { live: details.reduce((sum, detail) => sum + detail.count, 0), details };
+        })()
+      : usageBefore;
     if (usage.live > 0) {
       // Soft-disable instead: history must stay intact for reports. Archived
       // rows are excluded from the name-uniqueness rule, so the name is free.

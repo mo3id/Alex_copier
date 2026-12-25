@@ -131,7 +131,10 @@ export default function ProductsPage() {
       const [pRes, cRes, inventoryRes] = await Promise.all([
         fetch(`/api/products?all=true&sort=${encodeURIComponent(sort.field)}&dir=${sort.dir}`, { cache: "no-store" }),
         fetch("/api/companies", { cache: "no-store" }),
-        fetch("/api/inventory?catalog=true", { cache: "no-store" }),
+        // includeArchived: the list shows archived products too, and their stock is
+        // the whole point of the archived view — reading only living products left
+        // the archived rows reading 0 while the report said 10 / 5 / 5 / 5.
+        fetch("/api/inventory?catalog=true&includeArchived=true", { cache: "no-store" }),
       ]);
       if (!pRes.ok) {
         // A 500 still parses as JSON: check the response or a broken

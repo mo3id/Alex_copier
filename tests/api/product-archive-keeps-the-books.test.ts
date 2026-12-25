@@ -140,6 +140,22 @@ describe("D4: archiving a product with stock on hand", () => {
     );
   });
 
+  it("deletes an archived product whose only reference is its leftover stock row", async () => {
+    // The tester's case: «مرتبط بسجلات (أرصدة مخزون: 1)، فهيتأرشف» — the stock row
+    // being cleared was counted as the reason to keep it, so the delete answered
+    // «archived» forever.
+    mocks.prisma.product.findUnique.mockResolvedValue({ ...product, isActive: false });
+    mocks.productUsage.mockResolvedValue({ live: 1, details: [{ key: "stock", label: "أرصدة مخزون", count: 1 }] });
+    const res = await DELETE(del(), params);
+    expect(res.status).toBe(200);
+    expect((await res.json()).archived).toBe(false);
+    expect(mocks.tx.product.delete).toHaveBeenCalledWith({ where: { id: "p1" } });
+    expect(mocks.recordAudit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ action: "DELETE", after: expect.objectContaining({ stockRemoved: 5 }) }),
+    );
+  });
+
   it("allows the archive once the stock is off the shelf", async () => {
     mocks.prisma.warehouseInventory.findMany.mockResolvedValue([{ quantity: 0 }]);
     mocks.productUsage.mockResolvedValue({ live: 1, details: [{ key: "sales", label: "فواتير بيع", count: 1 }] });
