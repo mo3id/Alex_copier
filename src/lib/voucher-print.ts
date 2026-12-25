@@ -39,6 +39,10 @@ export interface VoucherPrintInput {
   createdByName?: string | null;
   reversed?: boolean;
   beneficiaryCompany?: string | null;
+  /** A settlement uses the same sheet under its own name. */
+  titleOverride?: { ar: string; en: string } | null;
+  /** Extra rows the document needs (direction, method, who collected it). */
+  extraFields?: { label: string; value: string }[] | null;
 }
 
 const esc = (value: unknown) =>
@@ -139,7 +143,7 @@ export function renderVoucherHtml(input: VoucherPrintInput): string {
   const L = LABELS[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
   const receipt = input.size === "receipt";
-  const title = input.direction === "RECEIPT" ? L.receipt : L.payment;
+  const title = input.titleOverride ? input.titleOverride[lang] : input.direction === "RECEIPT" ? L.receipt : L.payment;
   const status = input.status ? STATUS_LABELS[input.status]?.[lang] ?? input.status : "";
   const partyTitle = input.direction === "RECEIPT" ? L.receivedFrom : L.paidTo;
 
@@ -150,6 +154,7 @@ export function renderVoucherHtml(input: VoucherPrintInput): string {
     field(L.company, (lang === "en" ? input.company?.name : input.company?.nameAr) || input.company?.name || ""),
     ...(input.beneficiaryCompany ? [field(L.beneficiary, input.beneficiaryCompany)] : []),
     ...(status ? [field(L.status, status)] : []),
+    ...(input.extraFields ?? []).map((row) => field(row.label, row.value)),
   ].join("");
 
   const amountBox = `<div class="amount">

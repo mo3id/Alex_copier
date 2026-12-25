@@ -16,7 +16,7 @@ import FormModal from "@/components/FormModal";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import SearchableSelect from "@/components/SearchableSelect";
-import { CheckCircle2, Plus, Save, Trash2, Wallet, Clock3, BadgeCheck, Undo2 } from "lucide-react";
+import { CheckCircle2, Plus, Printer, Save, Trash2, Wallet, Clock3, BadgeCheck, Undo2 } from "lucide-react";
 import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
@@ -780,6 +780,18 @@ export default function SettlementsPage() {
                           <button onClick={() => void openSettlement(s)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("common.view")}>
                             {t("common.view")}
                           </button>
+                          {/* A settlement is signed and filed like a voucher, so it
+                              prints as its own document instead of the screen. */}
+                          <a
+                            href={`/print/settlement/${encodeURIComponent(s.id)}?lang=${locale === "en" ? "en" : "ar"}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2.5 py-1.5 text-xs font-medium text-green-700 transition hover:bg-green-100"
+                            title={t("common.print")}
+                            aria-label={t("common.print")}
+                          >
+                            <Printer size={12} />
+                          </a>
                           {/* New settlements are saved verified; the button stays for
                               the rows that were saved before that, and says so. */}
                           {s.status === "INITIAL" && canVerify && (<button onClick={() => void handleVerify(s)} title={t("ui.thisIsAnOlderSettlementSaved")} className="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700"><CheckCircle2 size={14} className="inline-block me-1" />{t("ui.verifyAnOlderSettlement")}</button>)}
