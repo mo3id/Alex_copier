@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { nameTooLong } from "@/lib/name-length";
 import { parseDateInput } from "@/lib/date-input";
 import type { Prisma } from "@/generated/prisma/client";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -256,6 +257,12 @@ async function POST__raw(request: Request) {
       );
     }
     data.serialNumber = data.serialNumber.trim();
+
+    // A manufacturer or model is a label on a printed sheet, not a paragraph.
+    for (const [key, label] of [["manufacturer", "الماركة"], ["model", "الموديل"]] as const) {
+      const tooLong = nameTooLong((data as Record<string, unknown>)[key], label, key);
+      if (tooLong) return NextResponse.json(tooLong, { status: 400 });
+    }
 
     // A price typed as text, or left as an empty string, used to reach Prisma
     // as a string and come back as a 500 with a database error. Prices are

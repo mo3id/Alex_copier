@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure, unknownFieldBody, unknownFieldName, deleteFailureResponse } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { nameTooLong } from "@/lib/name-length";
 import { archivedBecauseUsedMessage, supplierUsage } from "@/lib/record-usage";
 import { requireAuth, requireAction, requirePageAccess } from "@/lib/auth-helpers";
 import { canViewCompanyReport } from "@/lib/company-scope";
@@ -193,7 +194,9 @@ async function PUT__raw(
       const name = typeof body.name === "string" ? body.name.trim() : "";
       if (!name) {
         return NextResponse.json({ error: "اسم المورد مطلوب", code: "NAME_REQUIRED", field: "name" }, { status: 400 });
-      }
+
+    const tooLong = nameTooLong(name, "اسم المورد");
+    if (tooLong) return NextResponse.json(tooLong, { status: 400 });      }
       data.name = name;
     }
     // The validated value, not the raw one: the field is stored the local way.

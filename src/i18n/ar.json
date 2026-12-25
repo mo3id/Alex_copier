@@ -2533,6 +2533,7 @@
     "deletedUser": "مستخدم محذوف"
   },
   "ui": {
+    "changeTheCompanyFromTheListAbove": "غيّر الشركة من القائمة فوق",
     "stockAdjustment": "تسوية مخزون",
     "closeTheMovementForm": "إغلاق نموذج الحركة",
     "manualEntry": "قيد يدوي",
@@ -4560,7 +4561,7 @@
     "theTreasuryVoucherItPostedIsReversed": "سند الخزينة اللي اترحل هيتعكس",
     "sortByP1": "ترتيب حسب {p1}",
     "sortBy": "ترتيب حسب",
-    "theSaveWasStoppedBeforeItStarted": "الحفظ ما اتمش — السبب تحت",
+    "theSaveWasStoppedBeforeItStarted": "مقدرناش نجهّز معاينة الأثر — السبب تحت",
     "worthKnowingBeforeYouConfirm": "خد بالك قبل ما تأكد",
     "nothingWasSentP1FromP2BalanceP3": "الحفظ ما اتبعتش: مصروف {p1} ج.م من خزينة {p2}، ورصيدها {p3} ج.م. العملية ما اتحفظتش — صحّح المبلغ أو راجع رصيد الخزنة وجرّب تاني.",
     "couldNotUpdateTheNotification": "مش قادرين نحدّث الإشعار دلوقتي. جرّب تاني.",

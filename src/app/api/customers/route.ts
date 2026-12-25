@@ -4,6 +4,7 @@ import { checkEgyptPhone } from "@/lib/phone";
 import { isValidEmail } from "@/lib/validators";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { nameTooLong } from "@/lib/name-length";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { canPerformAction } from "@/lib/permissions-server";
 import { generateStatementToken } from "@/lib/statement-token";
@@ -525,7 +526,9 @@ async function POST__raw(request: Request) {
 
     if (!name || typeof name !== "string" || name.trim() === "") {
       return NextResponse.json({ error: "اسم العميل مطلوب", code: "NAME_REQUIRED" }, { status: 400 });
-    }
+
+    const tooLong = nameTooLong(name, "اسم العميل");
+    if (tooLong) return NextResponse.json(tooLong, { status: 400 });    }
 
     // The type reaches Prisma directly, so an unknown value used to fail the
     // whole insert with a database error the accountant could not read.

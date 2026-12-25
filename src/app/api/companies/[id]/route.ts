@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { nameTooLong } from "@/lib/name-length";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { canActOnCompany } from "@/lib/company-scope";
@@ -35,6 +36,10 @@ async function PUT__raw(
     }
     if ("name" in body) {
       const name = typeof body.name === "string" ? body.name.trim() : "";
+      {
+        const tooLong = nameTooLong(name, "اسم الشركة");
+        if (tooLong) return NextResponse.json(tooLong, { status: 400 });
+      }
       if (!name) {
         return NextResponse.json({ error: "اسم الشركة مطلوب", code: "NAME_REQUIRED" }, { status: 400 });
       }

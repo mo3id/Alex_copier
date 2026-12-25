@@ -2533,6 +2533,7 @@
     "deletedUser": "Deleted user"
   },
   "ui": {
+    "changeTheCompanyFromTheListAbove": "Change the company from the list above",
     "stockAdjustment": "Stock adjustment",
     "closeTheMovementForm": "Close the movement form",
     "manualEntry": "Manual entry",
@@ -4560,7 +4561,7 @@
     "theTreasuryVoucherItPostedIsReversed": "The treasury voucher it posted is reversed",
     "sortByP1": "Sort by {p1}",
     "sortBy": "Sort by",
-    "theSaveWasStoppedBeforeItStarted": "The save did not go through — the reason is below",
+    "theSaveWasStoppedBeforeItStarted": "Could not prepare the preview — the reason is below",
     "worthKnowingBeforeYouConfirm": "Worth knowing before you confirm",
     "nothingWasSentP1FromP2BalanceP3": "The save was not sent: an expense of {p1} EGP from the treasury {p2}, whose balance is {p3} EGP. Nothing was saved — check the amount or the treasury balance and try again.",
     "couldNotUpdateTheNotification": "Could not update the notification just now. Try again.",

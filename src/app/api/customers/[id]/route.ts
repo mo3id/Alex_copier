@@ -3,6 +3,7 @@ import { checkEgyptPhone } from "@/lib/phone";
 import { isValidEmail } from "@/lib/validators";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { nameTooLong } from "@/lib/name-length";
 import { auditTransaction } from "@/lib/audit";
 import { archivedBecauseUsedMessage, customerUsage } from "@/lib/record-usage";
 import { requireAuth, requirePageAccess, requireAction, type ActionKey } from "@/lib/auth-helpers";
@@ -168,6 +169,9 @@ async function PUT__raw(
       companyName, contactPerson, whatsapp, city, governorate, gpsLat, gpsLng, tradeRegister, paymentTerms,
       totalDebt, remainingDebt, notes, engineerId, companyIds,
     } = body;
+
+    const tooLong = nameTooLong(name, "اسم العميل");
+    if (tooLong) return NextResponse.json(tooLong, { status: 400 });
 
     const updateData: Record<string, unknown> = {};
     // Bringing an archived customer back is the same edit with isActive: true —

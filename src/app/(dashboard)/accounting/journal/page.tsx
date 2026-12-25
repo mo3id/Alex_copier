@@ -447,7 +447,17 @@ export default function JournalPage() {
             </select>
           </label>
         )}
-        {tab === "trial" && (
+        {/* Which company's books are on screen. The screen opens on one company
+          without saying so, and a zero on the wrong company reads as "the
+          entries are gone". */}
+      {tab !== "trial" && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+          <span className="font-semibold">{t("ui.theseFiguresAreFor", { p1: companyName || t("ui.allCompanies") })}</span>
+          <span className="text-xs text-slate-500">{t("ui.changeTheCompanyFromTheListAbove")}</span>
+        </div>
+      )}
+
+      {tab === "trial" && (
           <label className="ms-auto flex items-center gap-2 text-xs text-slate-600">
             <input type="checkbox" checked={movementOnly} onChange={(e) => setMovementOnly(e.target.checked)} />
             {t("period.movementOnly")}

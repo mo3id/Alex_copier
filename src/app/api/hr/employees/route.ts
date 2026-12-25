@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { nameTooLong } from "@/lib/name-length";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { Prisma } from "@/generated/prisma/client";
 import { enumFilter } from "@/lib/enum-filter";
@@ -147,6 +148,12 @@ async function POST__raw(request: Request) {
       engineerId,
       notes,
     } = body;
+    {
+      const tooLong = nameTooLong(fullName, "اسم الموظف");
+      if (tooLong) return NextResponse.json(tooLong, { status: 400 });
+      const tooLongAr = nameTooLong(fullNameAr, "اسم الموظف بالعربي", "fullNameAr");
+      if (tooLongAr) return NextResponse.json(tooLongAr, { status: 400 });
+    }
     // Normalised below, so it cannot be a const binding of the body value.
     let code = body.code;
 

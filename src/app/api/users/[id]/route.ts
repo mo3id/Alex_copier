@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { nameTooLong } from "@/lib/name-length";
 import { claimAudit, recordAudit } from "@/lib/audit";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
@@ -276,6 +277,10 @@ async function PUT__raw(
 
     if ("name" in body) {
       const name = typeof body.name === "string" ? body.name.trim() : "";
+      {
+        const tooLong = nameTooLong(name, "اسم المستخدم");
+        if (tooLong) return NextResponse.json(tooLong, { status: 400 });
+      }
       if (!name) {
         return NextResponse.json({ error: "الاسم مطلوب" }, { status: 400 });
       }

@@ -3,6 +3,7 @@ import { formatNumberAr } from "@/lib/format-number";
 import { withApiErrors, authFailure, deleteFailureResponse } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { nameTooLong } from "@/lib/name-length";
 import { auditTransaction, claimAudit, recordAudit } from "@/lib/audit";
 import {
   duplicateProductMessage,
@@ -99,7 +100,9 @@ async function PUT__raw(
       const name = typeof body.name === "string" ? body.name.trim() : "";
       if (!name) {
         return NextResponse.json({ error: "اسم المنتج مطلوب", code: "NAME_REQUIRED" }, { status: 400 });
-      }
+
+    const tooLong = nameTooLong(name, "اسم المنتج");
+    if (tooLong) return NextResponse.json(tooLong, { status: 400 });      }
       data.name = name;
     }
     if ("productType" in body) {

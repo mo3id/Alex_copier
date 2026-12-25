@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { resolveSort } from "@/lib/list-sort";
 import { sortSuppliers, SUPPLIER_SORT_FIELDS } from "@/lib/supplier-sort";
 import { prisma } from "@/lib/prisma";
+import { nameTooLong } from "@/lib/name-length";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { companyScopeFilter, canViewCompanyReport, type CompanyScopedActor } from "@/lib/company-scope";
 import { checkEgyptPhone } from "@/lib/phone";
@@ -195,6 +196,10 @@ async function POST__raw(request: Request) {
       );
     }
     const name = typeof body.name === "string" ? body.name.trim() : "";
+    {
+      const tooLong = nameTooLong(name, "اسم المورد");
+      if (tooLong) return NextResponse.json(tooLong, { status: 400 });
+    }
     const companyId = typeof body.companyId === "string" ? body.companyId.trim() : "";
 
     if (!name || !companyId) {

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { nameTooLong } from "@/lib/name-length";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireSuperAdmin, requirePageAccess } from "@/lib/auth-helpers";
 import { companyScopeFilter, isGroupLevelRole, type CompanyScopedActor } from "@/lib/company-scope";
@@ -96,6 +97,10 @@ async function POST__raw(request: Request) {
       return NextResponse.json(unknownField, { status: 400 });
     }
     const name = typeof body.name === "string" ? body.name.trim() : "";
+    {
+      const tooLong = nameTooLong(name, "اسم المستخدم");
+      if (tooLong) return NextResponse.json(tooLong, { status: 400 });
+    }
     const phoneCheck = checkEgyptPhone(body.phone);
     const phone = phoneCheck.ok ? phoneCheck.value : "";
     const password = typeof body.password === "string" ? body.password : "";

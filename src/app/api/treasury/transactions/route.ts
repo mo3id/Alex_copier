@@ -430,6 +430,26 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "تاريخ الحركة غير صالح", code: "INVALID_DATE" }, { status: 400 });
     }
 
+    // A voucher dated in the future is a real document — a post-dated cheque, a
+    // payment agreed for next month — so it is not refused. It is asked about,
+    // because it also takes its number from that year's series: one typo in the
+    // year and the treasury's numbering jumps to 2030, and every voucher after
+    // it carries a number from a year that has not started.
+    const todayEgypt = formatEgyptDateISO(new Date());
+    const voucherDateEgypt = formatEgyptDateISO(txDate);
+    if (voucherDateEgypt > todayEgypt && body.confirmFutureDate !== true && body.confirmWarnings !== true) {
+      return NextResponse.json(
+        {
+          error: `تاريخ السند ${voucherDateEgypt} في المستقبل (النهارده ${todayEgypt}). السند هيتسجل بتاريخ مستقبلي ورقمه هيكون من سلسلة سنة ${voucherDateEgypt.slice(0, 4)}. أكّد إن ده مقصود قبل الحفظ.`,
+          code: "FUTURE_DATE_CONFIRM_REQUIRED",
+          field: "transactionDate",
+          futureDate: voucherDateEgypt,
+          today: todayEgypt,
+        },
+        { status: 409 },
+      );
+    }
+
     const allowNegativeOverride = Boolean(body.allowNegativeOverride);
     // Overdraft acceptance travels with the payment: the confirmation and the
     // reason are both required before money leaves a treasury it cannot cover.

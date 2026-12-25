@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
+import { nameTooLong } from "@/lib/name-length";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import {
@@ -116,6 +117,10 @@ async function POST__raw(request: Request) {
   }
 
   const name = typeof body.name === "string" ? body.name.trim() : "";
+  {
+    const tooLong = nameTooLong(name, "اسم الخزينة");
+    if (tooLong) return NextResponse.json(tooLong, { status: 400 });
+  }
   const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
   const type = ["CASH", "BANK", "CUSTODY"].includes(body.type) ? body.type : "CASH";
   const currency = typeof body.currency === "string" && body.currency.trim() ? body.currency.trim().toUpperCase() : "EGP";
