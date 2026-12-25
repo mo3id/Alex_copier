@@ -301,6 +301,14 @@ export default function JournalPage() {
   // and the buttons, with no report on it. The sheet has an address now, and it
   // carries the same filter scope the screen is showing.
   const print = () => {
+    // An empty report used to open a blank sheet with nothing on it, which reads
+    // as a button that does nothing. Say there is nothing to print instead.
+    const rowCount =
+      tab === "journal" ? entries.length : tab === "ledger" ? (ledger?.rows?.length ?? 0) : rows.length;
+    if (rowCount === 0) {
+      toastInfo(t("common.nothingToPrint"));
+      return;
+    }
     const kind = tab === "journal" ? "journal" : tab === "ledger" ? "ledger" : "trial";
     const query = new URLSearchParams();
     if (companyId) query.set("companyId", companyId);

@@ -310,6 +310,7 @@
     "defaultUserName": "User",
     "exportFailed": "Could not export the file. Try again.",
     "nothingToExport": "There is nothing to export.",
+    "nothingToPrint": "There is nothing to print for the selected period.",
     "exporting": "Exporting...",
     "unknownStatus": "Unknown status",
     "printFailed": "Could not prepare the print document. Try again.",

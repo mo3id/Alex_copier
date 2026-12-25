@@ -39,3 +39,19 @@ describe("the journal prints from its own page", () => {
     expect(route).toContain("while (pageNumber <= pages");
   });
 });
+
+describe("a report link works on its own", () => {
+  it("defaults to the first company and the current month", () => {
+    const route = read("src/app/print/report/[kind]/page.tsx");
+    expect(route).toContain('period || "thisMonth"');
+    expect(route).toContain("if (!companyId)");
+  });
+
+  it("says there is nothing to print instead of printing an empty sheet", () => {
+    const route = read("src/app/print/report/[kind]/page.tsx");
+    expect(route).toContain("body.length === 0");
+    expect(route).toContain("labels.empty");
+    const page = read("src/app/(dashboard)/accounting/journal/page.tsx");
+    expect(page).toContain('t("common.nothingToPrint")');
+  });
+});

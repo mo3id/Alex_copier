@@ -51,6 +51,7 @@ interface Labels {
   balanced: string;
   notBalanced: string;
   failed: string;
+  empty: string;
 }
 
 const LABELS: Record<"ar" | "en", Labels> = {
@@ -83,6 +84,7 @@ const LABELS: Record<"ar" | "en", Labels> = {
     balanced: "الميزان متوازن",
     notBalanced: "الميزان غير متوازن — الفرق",
     failed: "تعذر تجهيز التقرير للطباعة. اطبع تاني من الشاشة.",
+    empty: "لا توجد بيانات للطباعة في الفترة المحددة.",
   },
   en: {
     journal: "Journal",
@@ -113,6 +115,7 @@ const LABELS: Record<"ar" | "en", Labels> = {
     balanced: "The trial balance agrees",
     notBalanced: "The trial balance does not agree — difference",
     failed: "The report could not be prepared for printing. Print it again from the screen.",
+    empty: "There is nothing to print for the selected period.",
   },
 };
 
@@ -165,16 +168,14 @@ export default function ReportPrintPage() {
       const lang: "ar" | "en" = search.get("lang") === "en" ? "en" : "ar";
       const locale = lang;
       const labels = LABELS[lang];
-      const companyId = search.get("companyId") ?? "";
-
-      const periodQuery = new URLSearchParams();
-      if (companyId) periodQuery.set("companyId", companyId);
+      // A report link has to work on its own: opened without a company it uses
+      // the reader's first company, and opened without a period it uses the
+      // current month — the same defaults the screen starts on. It used to fail
+      // with «تعذر تجهيز التقرير» because the API answered COMPANY_REQUIRED.
+      let companyId = search.get("companyId") ?? "";
       const period = search.get("period") ?? "";
       const from = search.get("from") ?? "";
       const to = search.get("to") ?? "";
-      if (period) periodQuery.set("period", period);
-      if (from) periodQuery.set("from", from);
-      if (to) periodQuery.set("to", to);
 
       const meta: PrintMetaField[] = [];
       let title = labels.journal;
@@ -182,12 +183,21 @@ export default function ReportPrintPage() {
       let body: string[][] = [];
 
       try {
-        if (companyId) {
-          const companiesRes = await fetch("/api/companies", { cache: "no-store" });
-          const companies = (await companiesRes.json().catch(() => [])) as Array<{ id: string; name: string; nameAr?: string | null }>;
-          const company = Array.isArray(companies) ? companies.find((c) => c.id === companyId) : null;
-          if (company) meta.push({ label: labels.company, value: company.nameAr || company.name });
+        const companiesRes = await fetch("/api/companies", { cache: "no-store" });
+        const companies = (await companiesRes.json().catch(() => [])) as Array<{ id: string; name: string; nameAr?: string | null; isActive?: boolean }>;
+        const list = Array.isArray(companies) ? companies : [];
+        if (!companyId) {
+          const fallback = list.find((c) => c.isActive !== false) ?? list[0];
+          if (fallback) companyId = fallback.id;
         }
+        const company = list.find((c) => c.id === companyId);
+        if (company) meta.push({ label: labels.company, value: company.nameAr || company.name });
+
+        const periodQuery = new URLSearchParams();
+        if (companyId) periodQuery.set("companyId", companyId);
+        periodQuery.set("period", period || "thisMonth");
+        if (from) periodQuery.set("from", from);
+        if (to) periodQuery.set("to", to);
 
         if (kind === "journal") {
           title = labels.journal;
@@ -325,6 +335,11 @@ export default function ReportPrintPage() {
       }
 
       if (cancelled) return;
+
+      if (body.length === 0) {
+        setMessage(labels.empty);
+        return;
+      }
 
       const html = buildPrintTable(title, headers, body, locale, meta, { keepAllColumns: true });
       const printable = html.includes("</body>")
