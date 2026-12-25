@@ -305,11 +305,11 @@ async function DELETE__raw(
       return NextResponse.json({ error: "هذا المنتج يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
 
-    // A stock row left at zero is not history and must not block the delete:
-    // clear the empty rows first, then decide. A row with any quantity on it is
-    // still counted below and still refuses.
-    await prisma.warehouseInventory.deleteMany({ where: { productId: id, quantity: 0 } });
-
+    // The decision comes first and changes nothing. Emptying the zero rows here
+    // used to run before the check, so a delete that was refused as «عليه حركة»
+    // had already removed the product's empty stock rows — and left a DELETE row
+    // in the log for a delete the user was told did not happen. The empty rows
+    // are cleared inside the transaction below, where the product really goes.
     const usage = await productUsage(id);
     if (usage.live > 0) {
       // Soft-disable instead: history must stay intact for reports. Archived
