@@ -44,7 +44,26 @@ function fieldLabel(control: ValidatableControl): string | null {
   return placeholder && placeholder.trim() ? placeholder.trim() : null;
 }
 
+/**
+ * A control nobody can see or reach.
+ *
+ * Pickers keep hidden mirror inputs for their value (`aria-hidden`, zero size,
+ * fully transparent). They were validated like real fields, so a refusal marked
+ * three invisible boxes and the reader was told «هذا الحقل مطلوب» about a field
+ * that is not on the screen. Hidden controls take no part in the refusal.
+ */
+function isHiddenControl(control: ValidatableControl): boolean {
+  if (control.getAttribute("aria-hidden") === "true") return true;
+  if (control.getClientRects().length === 0) return true;
+  const style = typeof window !== "undefined" ? window.getComputedStyle(control) : null;
+  if (style && (style.opacity === "0" || style.visibility === "hidden" || style.display === "none")) return true;
+  return false;
+}
+
 function validateControl(control: ValidatableControl): boolean {
+  // A hidden mirror is not a field: it neither blocks the save nor carries a
+  // message, and the visible picker is the field that answers for it.
+  if (isHiddenControl(control)) return true;
   const checked = control instanceof HTMLInputElement
     ? control.type === "radio" && control.form
       ? Array.from(control.form.querySelectorAll<HTMLInputElement>('input[type="radio"]')).some((radio) => radio.name === control.name && radio.checked)
@@ -95,8 +114,7 @@ export function validateSubmittedForm(form: HTMLFormElement): ValidatableControl
     // A field nobody can see cannot be filled in, and blocking the save on it
     // leaves the reader pressing a button that does nothing: the message lands
     // next to a control that is hidden behind a step or a closed section.
-    // Hidden controls are skipped.
-    if (field.getClientRects().length === 0) continue;
+    if (isHiddenControl(field)) continue;
     if (!validateControl(field)) invalid.push(field);
   }
   return invalid;

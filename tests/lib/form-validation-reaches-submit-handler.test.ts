@@ -67,6 +67,44 @@ describe("the app-wide form validator", () => {
     }
   });
 
+  it("names the field the reader can see, and ignores the picker's hidden mirrors", () => {
+    const uninstall = installFormValidation();
+    try {
+      const form = mountForm(`
+        <form novalidate>
+          <label for="voucher-company">الشركة</label>
+          <select id="voucher-company" name="companyId" required><option value="">اختر الشركة</option></select>
+          <label for="ss-picker">المورد</label>
+          <input id="ss-picker" name="supplierId" required value="" />
+          <input id="ss-mirror" name="supplierMirror" required aria-hidden="true" value="" />
+          <input id="ss-mirror-2" name="supplierMirror2" required value="" />
+          <button type="submit">حفظ</button>
+        </form>`);
+      // The picker's mirrors: transparent, zero size, out of the a11y tree.
+      for (const id of ["ss-mirror", "ss-mirror-2"]) {
+        const mirror = document.getElementById(id) as HTMLInputElement;
+        mirror.getClientRects = () => [] as unknown as DOMRectList;
+        mirror.style.opacity = "0";
+      }
+      let handlerRan = false;
+      document.addEventListener("submit", () => { handlerRan = true; });
+
+      const event = new Event("submit", { bubbles: true, cancelable: true });
+      form.dispatchEvent(event);
+
+      expect(handlerRan).toBe(true);
+      const messages = Array.from(document.querySelectorAll('[role="alert"]')).map((node) => node.textContent ?? "");
+      // The first refused field is the visible company picker, named.
+      expect(messages.join(" | ")).toContain("الشركة");
+      // The mirrors are never marked and never named.
+      expect(document.getElementById("ss-mirror")?.getAttribute("aria-invalid")).toBeNull();
+      expect(document.getElementById("ss-mirror-2")?.getAttribute("aria-invalid")).toBeNull();
+      expect(messages.join(" | ")).not.toContain("supplierMirror");
+    } finally {
+      uninstall();
+    }
+  });
+
   it("lets a valid form through untouched", () => {
     const uninstall = installFormValidation();
     try {
