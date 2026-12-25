@@ -114,6 +114,46 @@ async function discover() {
     }),
   ]);
 
+  // A reversal voucher only exists to undo a voucher. When the voucher it
+  // reverses is gone, or is itself part of this purge, the reversal is a test
+  // footprint that would otherwise sit in the list pointing at nothing.
+  const reversalCandidates = await prisma.treasuryTransaction.findMany({
+    where: { reversedTransactionId: { not: null } },
+    select: { id: true, voucherNumber: true, amount: true, direction: true, description: true, reversedTransactionId: true, isDeleted: true },
+  });
+  const knownIds = new Set(vouchers.map((v) => v.id));
+  const existingTargets = new Set(
+    (
+      await prisma.treasuryTransaction.findMany({
+        where: { id: { in: reversalCandidates.map((r) => r.reversedTransactionId!).filter(Boolean) } },
+        select: { id: true },
+      })
+    ).map((r) => r.id),
+  );
+  const candidates = reversalCandidates.filter(
+    (r) => !knownIds.has(r.id) && (!existingTargets.has(r.reversedTransactionId!) || knownIds.has(r.reversedTransactionId!)),
+  );
+  // A reversal that names an invoice still in the system is real bookkeeping:
+  // the document is alive, so its reversal is part of its history, not a
+  // leftover. Only a reversal whose document is gone is a footprint.
+  const namedDocAlive = async (description: string) => {
+    const numbers = description.match(/(?:SO|PO)-\d{4}-\d+/g) ?? [];
+    for (const number of numbers) {
+      const [so, po] = await Promise.all([
+        prisma.salesOrder.findFirst({ where: { invoiceNumber: number }, select: { id: true } }),
+        prisma.purchaseOrder.findFirst({ where: { invoiceNumber: number }, select: { id: true } }),
+      ]);
+      if (so || po) return true;
+    }
+    return false;
+  };
+  const orphanReversals: typeof candidates = [];
+  for (const r of candidates) {
+    if (await namedDocAlive(r.description)) continue;
+    orphanReversals.push(r);
+  }
+  for (const r of orphanReversals) vouchers.push({ ...r });
+
   // Journal entries that belong to the test documents: the ones written with
   // «تيست» in the description, and every entry (and reversal) pointing at a test
   // record. Without these the trial balance keeps the test effects even after
@@ -262,6 +302,48 @@ async function discover() {
   return { workshopBook, customers, suppliers, products, orders, purchases, expenses, payments, vouchers, orphan, journal, orphanPairs, payrollRuns, zeroStock };
 }
 
+/**
+ * Every row this purge will remove, with all of its columns, one JSON object per
+ * line, so the data can be restored from the file alone. Written before any
+ * delete runs; the apply path refuses to continue when it cannot be written.
+ */
+async function writeBackup(found: Awaited<ReturnType<typeof discover>>, path: string) {
+  const journalIds = [...new Set([...found.journal.map((j) => j.id), ...found.orphan.map((o) => o.id), ...found.orphanPairs.map((o) => o.id)])];
+  const spec: { table: string; model: string; ids: string[]; include?: Record<string, boolean> }[] = [
+    { table: "WorkshopDailyBook", model: "workshopDailyBook", ids: found.workshopBook ? [found.workshopBook.id] : [] },
+    { table: "WorkshopTransaction", model: "workshopTransaction", ids: found.workshopBook?.transactions.map((t) => t.id) ?? [] },
+    { table: "Customer", model: "customer", ids: found.customers.map((r) => r.id) },
+    { table: "Supplier", model: "supplier", ids: found.suppliers.map((r) => r.id) },
+    { table: "Product", model: "product", ids: found.products.map((r) => r.id) },
+    { table: "SalesOrder", model: "salesOrder", ids: found.orders.map((r) => r.id), include: { items: true } },
+    { table: "PurchaseOrder", model: "purchaseOrder", ids: found.purchases.map((r) => r.id), include: { items: true } },
+    { table: "Expense", model: "expense", ids: found.expenses.map((r) => r.id) },
+    { table: "CustomerPayment", model: "customerPayment", ids: found.payments.map((r) => r.id) },
+    { table: "TreasuryTransaction", model: "treasuryTransaction", ids: found.vouchers.map((r) => r.id) },
+    { table: "JournalEntry", model: "journalEntry", ids: journalIds, include: { items: true } },
+    { table: "PayrollRun", model: "payrollRun", ids: found.payrollRuns.map((r) => r.id), include: { Items: true } },
+    { table: "WarehouseInventory", model: "warehouseInventory", ids: found.zeroStock.map((r) => r.id) },
+    { table: "StockMovement", model: "stockMovement", ids: [...new Set(found.zeroStock.flatMap((r) => r.movementIds))] },
+  ];
+  const lines: string[] = [];
+  let rows = 0;
+  for (const item of spec) {
+    if (!item.ids.length) continue;
+    const delegate = (prisma as unknown as Record<string, { findMany: (args: unknown) => Promise<unknown[]> }>)[item.model];
+    if (!delegate) throw new Error(`backup: no such table for ${item.table} (${item.model})`);
+    const data = await delegate.findMany({ where: { id: { in: item.ids } }, ...(item.include ? { include: item.include } : {}) });
+    for (const row of data) {
+      lines.push(JSON.stringify({ table: item.table, row }));
+      rows += 1;
+    }
+  }
+  const header = JSON.stringify({ generatedAt: new Date().toISOString(), mode: APPLY ? "apply" : "dry-run", rows, note: "one row per line: {table, row} — full columns, restore-ready" });
+  const fs = await import("node:fs");
+  fs.writeFileSync(path, [header, ...lines].join("\n") + "\n");
+  console.log(`\nbackup: ${rows} row(s) in ${path}`);
+  return rows;
+}
+
 async function main() {
   const found = await discover();
   const before = await verify();
@@ -283,6 +365,7 @@ async function main() {
   line("expenses", found.expenses.map((r) => `${r.id} ${r.description} ${money(Number(r.amount))}`));
   line("customer payments", found.payments.map((r) => `${r.id} ${money(Number(r.amount))} ${r.notes ?? ""}`));
   line("treasury vouchers", found.vouchers.map((r) => `${r.voucherNumber} ${r.direction} ${money(Number(r.amount))} ${r.description}${r.reversedTransactionId ? " [عكس]" : ""}${r.isDeleted ? " [محذوف]" : ""}`));
+  line("orphan reversal vouchers (their reversed voucher is gone or being purged)", found.vouchers.filter((r) => r.reversedTransactionId).map((r) => `${r.voucherNumber} ${r.description}`));
   line("orphan entry + correction", found.orphan.map((r) => `${r.entryNumber} ${r.referenceType}`));
   line(
     "payroll runs (never locked, never paid)",
@@ -306,6 +389,10 @@ async function main() {
     ...found.orphanPairs.map((o) => o.id),
   ]);
   line("journal entries", [...journalIds].map((id) => id));
+
+  const backupFile = process.env.PURGE_BACKUP_FILE ?? "/workspace/purge-backup.jsonl";
+  const backupRows = await writeBackup(found, backupFile);
+  if (APPLY && backupRows === 0) throw new Error("refusing to apply: the backup came out empty");
 
   // The exact list, in one file, so the owner can read every id before anything
   // is removed.
