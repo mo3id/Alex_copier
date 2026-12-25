@@ -1,5 +1,6 @@
 "use client";
 
+import SortableTh from "@/components/SortableTh";
 import { purchaseOrderTotals } from "@/lib/purchase-order-preview";
 import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import { formatEgyptDateISO } from "@/lib/datetime";
@@ -192,6 +193,8 @@ export default function PurchasesPage() {
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
   const [priceHistoryLoading, setPriceHistoryLoading] = useState<Record<string, boolean>>({});
   const [page, setPage] = useState(1);
+  // The order the whole list is read in, newest first to start with.
+  const [sort, setSort] = useState<{ field: string; dir: "asc" | "desc" }>({ field: "createdAt", dir: "desc" });
   const PAGE_SIZE = 25;
   const [total, setTotal] = useState(0);
   const [serverStats, setServerStats] = useState({ totalOrders: 0, totalValue: 0, received: 0, pending: 0 });
@@ -272,6 +275,8 @@ export default function PurchasesPage() {
     if (dateFrom) query.set("from", dateFrom);
     if (dateTo) query.set("to", dateTo);
     if (search.trim()) query.set("q", search.trim());
+    query.set("sort", sort.field);
+    query.set("dir", sort.dir);
     const res = await fetch(`/api/purchases?${query.toString()}`, { cache: "no-store" });
     if (!res.ok) return;
     const body = (await res.json().catch(() => null)) as PurchasesListResponse | null;
@@ -1366,7 +1371,11 @@ export default function PurchasesPage() {
       />
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row md:items-center md:flex-wrap">
-          <div className="w-full md:w-80 md:flex-none"><SearchInput value={search} onChange={setSearch} placeholder={t("purchases.searchPlaceholder")} /></div>
+          <div className="w-full md:w-80 md:flex-none">
+            <SearchInput value={search} onChange={setSearch} placeholder={t("purchases.searchPlaceholder")} />
+            {/* A filtered list has to say how much it found. */}
+            <span className="mt-1 block text-xs font-medium text-slate-500">{t("ui.p1Results", { p1: total })}</span>
+          </div>
           <FilterSelect value={statusFilter} onChange={(v) => { setStatusFilter(v); setPage(1); }} options={Object.entries(STATUS_LABELS(t)).map(([value, label]) => ({ value, label }))} allLabel={`${t("common.status")} — ${t("common.all")}`} className="md:w-40" />
           <FilterSelect value={supplierFilter} onChange={(v) => { setSupplierFilter(v); setPage(1); }} options={suppliers.map((s) => ({ value: s.id, label: s.name }))} allLabel={`${t("purchases.supplier")} — ${t("common.all")}`} className="md:w-44" />
           <DateRangeFilter from={dateFrom} to={dateTo} onFromChange={(v) => { setDateFrom(v); setPage(1); }} onToChange={(v) => { setDateTo(v); setPage(1); }} />
@@ -1402,13 +1411,13 @@ export default function PurchasesPage() {
             <table className="w-full min-w-[860px]">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("purchases.orderNumber")}</th>
+                  <SortableTh label={t("purchases.orderNumber")} field="orderNumber" current={sort} className="px-4 py-3 text-start text-sm font-medium text-gray-500" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "orderNumber", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.company")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("purchases.supplier")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.status")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.payment_2")}</th>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("purchases.total")}</th>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.date")}</th>
+                  <SortableTh label={t("purchases.total")} field="total" current={sort} className="px-4 py-3 text-start text-sm font-medium text-gray-500" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "total", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
+                  <SortableTh label={t("common.date")} field="orderDate" current={sort} dateFields={["orderDate"]} className="px-4 py-3 text-start text-sm font-medium text-gray-500" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "orderDate", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.actions")}</th>
                 </tr>
               </thead>

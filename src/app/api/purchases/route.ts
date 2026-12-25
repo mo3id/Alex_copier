@@ -132,6 +132,8 @@ async function GET__raw(request?: Request) {
       to: params.get("to"),
       page: pageParam ? Math.max(1, Number(pageParam) || 1) : null,
       pageSize: Number(params.get("pageSize") ?? 25) || 25,
+      sort: params.get("sort"),
+      dir: params.get("dir"),
     });
     return NextResponse.json(feed);
   } catch (error) {

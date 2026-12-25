@@ -1,11 +1,15 @@
 import { prisma } from "./prisma";
 import { egyptDayStart, egyptDayEnd } from "./datetime";
+import { orderByOf, resolveSort, type SortSpec } from "./list-sort";
 
 /**
  * The single query feed behind every purchases screen: external purchase orders
  * plus the intercompany invoices joined to their originating sales order.
  * Shared by `/api/purchases` and the batched bootstrap route so both stay in sync.
  */
+/** The columns the purchases list can be ordered by. */
+const PURCHASE_SORT_FIELDS = ["createdAt", "orderDate", "orderNumber", "total"] as const;
+
 export type PurchasesFeedFilters = {
   q?: string | null;
   status?: string | null;
@@ -13,6 +17,9 @@ export type PurchasesFeedFilters = {
   supplierId?: string | null;
   from?: string | null;
   to?: string | null;
+  /** The column the list is ordered by, and its direction. */
+  sort?: string | null;
+  dir?: string | null;
   /** When set, only this window of orders comes back, with the filtered total. */
   page?: number | null;
   pageSize?: number | null;
@@ -55,6 +62,19 @@ export async function getPurchasesFeed(
   const where = ordersWhere(scopeCompanyId, { ...filters, supplierId: supplierId ?? filters.supplierId });
   const paged = typeof filters.page === "number" && filters.page > 0;
   const pageSize = Math.min(Math.max(filters.pageSize ?? 25, 5), 200);
+  // The order travels with the filters and applies to the whole set before the
+  // page window; only a column this list offers is accepted.
+  const sort: SortSpec = resolveSort(
+    { get: (name) => (name === "sort" ? filters.sort ?? null : name === "dir" ? filters.dir ?? null : null) },
+    PURCHASE_SORT_FIELDS,
+    { field: "createdAt", dir: "desc" },
+  );
+  const orderBy = orderByOf(sort, {
+    createdAt: { createdAt: "desc" },
+    orderDate: { orderDate: "desc" },
+    orderNumber: { orderNumber: "desc" },
+    total: { total: "desc" },
+  });
   const [purchases, total, totals, byStatus, intercompanyRows] = await Promise.all([
     prisma.purchaseOrder.findMany({
       where,
@@ -64,7 +84,7 @@ export async function getPurchasesFeed(
         items: { include: { product: true } },
         invoices: true,
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [orderBy, { id: "desc" }],
       ...(paged ? { skip: (Number(filters.page) - 1) * pageSize, take: pageSize } : {}),
     }),
     prisma.purchaseOrder.count({ where }),
