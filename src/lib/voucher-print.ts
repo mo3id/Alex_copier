@@ -179,11 +179,17 @@ export function renderVoucherHtml(input: VoucherPrintInput): string {
 html, body { margin: 0; padding: 0; background: #fff; color: #000; }
 body { font-family: "Cairo Print", "Segoe UI", Tahoma, Arial, sans-serif; font-size: ${receipt ? "9pt" : "11pt"}; }
 .voucher { width: ${width}; margin: 0 auto; }
-.co { display: flex; align-items: center; gap: 4mm; border-bottom: 2px solid #000; padding-bottom: 2.5mm; }
-.logo { height: ${receipt ? "12mm" : "18mm"}; width: auto; max-width: 40mm; object-fit: contain; }
-.co-name { font-size: ${receipt ? "11pt" : "15pt"}; font-weight: 700; }
-.co-line { font-size: ${receipt ? "7.5pt" : "9pt"}; color: #333; }
+.co { display: flex; align-items: center; gap: 4mm; border-bottom: 2px solid #000; padding-bottom: 2.5mm; max-width: 100%; }
+/* The letterhead is a flex row, and a flex item that cannot shrink overflows the
+   sheet instead of wrapping: «شركة جملة قطع غيار أليكس كوبير للتجارة والتوزيع»
+   was cut off at the page edge. The text block takes the width that is left and
+   its lines wrap. */
+.co-text { flex: 1 1 auto; min-width: 0; }
+.logo { height: ${receipt ? "12mm" : "18mm"}; width: auto; max-width: 40mm; object-fit: contain; flex: 0 0 auto; }
+.co-name { font-size: ${receipt ? "11pt" : "15pt"}; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.co-line { font-size: ${receipt ? "7.5pt" : "9pt"}; color: #333; overflow-wrap: anywhere; }
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 4mm; margin: 3mm 0 4mm; }
+.head > * { min-width: 0; }
 .title { font-size: ${receipt ? "12pt" : "17pt"}; font-weight: 700; }
 .subtitle { font-size: ${receipt ? "8pt" : "10pt"}; color: #333; margin-top: 1mm; }
 .grid { display: grid; grid-template-columns: ${receipt ? "1fr" : "1fr 1fr"}; gap: ${receipt ? "2mm" : "3mm 6mm"}; border: 1.5px solid #000; padding: ${receipt ? "2.5mm" : "5mm"}; }
@@ -208,6 +214,10 @@ body { font-family: "Cairo Print", "Segoe UI", Tahoma, Arial, sans-serif; font-s
 .sign-label { font-size: ${receipt ? "7.5pt" : "9pt"}; color: #333; padding-top: 1.5mm; text-align: center; }
 .foot { margin-top: ${receipt ? "4mm" : "8mm"}; display: flex; justify-content: space-between; font-size: ${receipt ? "6.5pt" : "8pt"}; color: #555; }
 .flag { display: inline-block; border: 1px solid #000; padding: 0.5mm 2mm; font-size: ${receipt ? "7pt" : "8.5pt"}; font-weight: 700; }
+/* On screen the sheet had no side margin: @page only applies to paper, so the
+   preview in the browser showed the letterhead running off the right edge and
+   read as a cut company name. The preview now looks like the sheet. */
+@media screen { body { padding: 10mm; background: #f1f5f9; } .voucher { background: #fff; padding: 10mm; box-shadow: 0 0 0 1px #cbd5e1; } }
 @media print { body { background: #fff; } }
 </style></head>
 <body><div class="voucher">
