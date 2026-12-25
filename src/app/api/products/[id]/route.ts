@@ -331,7 +331,7 @@ function stockBlocksArchiveMessage(name: string, quantity: number): string {
   // The opening-balances screen has no sidebar entry of its own: it is the
   // button on «دليل الحسابات». Sending an accountant to a screen they cannot
   // find is the same as sending them nowhere.
-  return `الصنف «${name}» عليه ${quantity} في المخزون وقيد رصيد افتتاحي في الدفاتر. الأرشفة مش هتمسح الاتنين، فالحفظ مرفوض: صفّر الكمية بتسوية مخزون (أو بيعها)، أو اعكس الرصيد الافتتاحي من «دليل الحسابات» ← زر «الأرصدة الافتتاحية»، وبعدها أرشف الصنف.`;
+  return `الصنف «${name}» عليه ${quantity} في المخزون وقيد رصيد افتتاحي في الدفاتر. الأرشفة مش هتمسح الاتنين، فالحفظ مرفوض: صفّر الكمية بتسوية مخزون (أو بيعها)، أو اعكس الرصيد الافتتاحي من «دليل الحسابات» ← زر «الأرصدة الافتتاحية»، وبعدها أرشف الصنف. الشرح الكامل: «الشروحات» ← «تسوية المخزون».`;
 }
 
 async function DELETE__raw(

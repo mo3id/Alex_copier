@@ -65,6 +65,26 @@ describe("a print control says what it prints", () => {
     expect(page).toContain('<span>{t("ui.printTheVoucher")}</span>');
   });
 
+  it("the voucher number itself opens the printed voucher", () => {
+    // The actions cell is the last column of a wide table: its first control is
+    // the one the edge cuts off, so the row's print control lives at the start
+    // of the row as well, on the voucher number.
+    const page = fs.readFileSync(path.join(process.cwd(), "src/app/(dashboard)/treasury/page.tsx"), "utf8");
+    const start = page.indexOf("px-4 py-3 font-mono text-xs font-semibold");
+    const end = page.indexOf('t("ui.sharedTreasury")');
+    const numberCell = page.slice(start, end);
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    expect(numberCell).toContain("/print/voucher/");
+    expect(numberCell).toContain('t("ui.printTheVoucher")');
+    expect(numberCell).toContain("<span>{tx.voucherNumber}</span>");
+  });
+
+  it("the row actions wrap instead of being cut off by the table edge", () => {
+    const page = fs.readFileSync(path.join(process.cwd(), "src/app/(dashboard)/treasury/page.tsx"), "utf8");
+    expect(page).toContain("flex flex-wrap items-center justify-center gap-1");
+  });
+
   it("the voucher edit dialog carries the print control", () => {
     const page = fs.readFileSync(path.join(process.cwd(), "src/app/(dashboard)/treasury/page.tsx"), "utf8");
     const dialogStart = page.indexOf("{editTx && (");

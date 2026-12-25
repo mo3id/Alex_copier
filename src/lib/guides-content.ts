@@ -748,7 +748,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         category: "المشتريات والمخزون",
         title: "تسوية المخزون — تصحيح الكمية لأعلى أو لأسفل",
         summary:
-          "لما الجرد يطلع كمية مختلفة عن اللي على النظام، التصحيح بيتم بتسوية: زيادة أو نقص، بسبب مكتوب إجباريًا، وحركة واضحة على كارت الصنف. التسوية بترحّل قيدها: الزيادة مدين 1200 مخزون / دائن 5901 تسويات مخزون، والنقص العكس — فحساب المخزون يفضل مطابق للرفوف.",
+          "تسوية مخزون: لما الجرد يطلع كمية مختلفة عن اللي على النظام، التصحيح بيتم بتسوية — زيادة أو نقص، بسبب مكتوب إجباريًا، وحركة واضحة على كارت الصنف. التسوية بترحّل قيدها: الزيادة مدين 1200 مخزون / دائن 5901 تسويات مخزون، والنقص العكس — فحساب المخزون يفضل مطابق للرفوف.",
         screens: ["المخزون ← تسجيل حركة", "كارت الصنف ← الحركات"],
         steps: [
           "افتح شاشة المخزون واختار «تسجيل حركة».",
@@ -2858,7 +2858,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "stock-adjustments",
         category: "Purchases & inventory",
         title: "Stock adjustment — correcting a quantity up or down",
-        summary: "When a count differs from what the system says, the correction is an adjustment: an increase or a decrease, with a mandatory written reason and a clear movement on the product card. It posts its own entry — increase Dr 1200 Inventory / Cr 5901 Stock adjustments, decrease the other way round — so the inventory account keeps matching the shelves.",
+        summary: "Stock adjustment: when a count differs from what the system says, the correction is an adjustment: an increase or a decrease, with a mandatory written reason and a clear movement on the product card. It posts its own entry — increase Dr 1200 Inventory / Cr 5901 Stock adjustments, decrease the other way round — so the inventory account keeps matching the shelves.",
         screens: ["Inventory → record a movement", "Product card → movements"],
         steps: [
           "Open the inventory screen and choose Record a movement.",

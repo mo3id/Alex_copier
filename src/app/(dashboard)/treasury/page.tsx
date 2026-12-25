@@ -1735,7 +1735,22 @@ export default function TreasuryPage() {
                     >
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-slate-800">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span>{tx.voucherNumber}</span>
+                          {/* The number is the way to the printed voucher. The
+                              actions cell is the last column of a wide table and
+                              its first control is the one the edge cuts off, so a
+                              print control that lived only there was invisible to
+                              the person reading the row. The number sits at the
+                              start of the row and cannot be clipped. */}
+                          <a href={`/print/voucher/${encodeURIComponent(tx.id)}?format=a4&lang=${locale === "en" ? "en" : "ar"}`}
+                            target="_blank"
+                            rel="noopener"
+                            title={t("ui.printTheVoucher")}
+                            aria-label={`${t("ui.printTheVoucher")} ${tx.voucherNumber}`}
+                            className="inline-flex items-center gap-1 rounded px-1 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-slate-100 hover:text-sky-700"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                            <span>{tx.voucherNumber}</span>
+                          </a>
                           {tx.treasury?.companyId === null ? (
                             <span className="rounded bg-sky-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-sky-800">
                               {t("ui.sharedTreasury")}
@@ -1835,8 +1850,11 @@ export default function TreasuryPage() {
                       <td className="whitespace-nowrap px-4 py-3 text-end font-medium text-slate-700">
                         {tx.balanceAfter !== null ? moneyFormatter(tx.balanceAfter, locale) : "—"}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-center">
-                        <div className="inline-flex items-center gap-1">
+                      <td className="px-4 py-3 text-center">
+                        {/* wrap, not nowrap: four controls in a fixed-width cell
+                            overflowed and the first one was cut off by the table
+                            edge, which is how the print button went unseen. */}
+                        <div className="flex flex-wrap items-center justify-center gap-1">
                           {/* A plain link to the voucher's own page: the browser
                               opens it and the page prints itself. It carries its
                               own label, like every other row action: an icon on

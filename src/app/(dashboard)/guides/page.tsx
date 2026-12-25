@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import { guides } from "@/lib/guides-content";
+import { matchesArabicSearch } from "@/lib/arabic-search";
 import { guideCategory, guideShelfOrder } from "@/lib/guide-categories";
 import { guideScreenLabels } from "@/lib/guide-screen-match";
 import { START_HERE } from "@/lib/guides-start-here";
@@ -82,19 +83,24 @@ export default function GuidesPage() {
     if (focusedIds && focusedIds.length > 0) {
       return content.sections.filter((section) => focusedIds.includes(section.id));
     }
-    const needle = query.trim().toLocaleLowerCase();
+    const needle = query.trim();
     return content.sections.filter((section) => {
       if (category && guideCategory(section.category) !== category) return false;
       if (!needle) return true;
-      return [
-        guideCategory(section.category),
-        section.title,
-        section.summary,
-        ...section.screens,
-        ...section.steps,
-        ...section.effects,
-        section.note || "",
-      ].some((value) => value.toLocaleLowerCase().includes(needle));
+      // Matched the Arabic way, not letter for letter: «تسوية مخزون» has to find
+      // «تسوية المخزون», because that is the phrase the refusal message uses.
+      return matchesArabicSearch(
+        [
+          guideCategory(section.category),
+          section.title,
+          section.summary,
+          ...section.screens,
+          ...section.steps,
+          ...section.effects,
+          section.note || "",
+        ].join(" "),
+        needle,
+      );
     });
   }, [content.sections, query, category, focusedIds]);
 
