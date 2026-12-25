@@ -2533,6 +2533,7 @@
     "deletedUser": "Deleted user"
   },
   "ui": {
+    "thisVoucherIsDatedInTheFuture": "This voucher is dated {p1}, which is in the future (today is {p2}). It will be recorded with that date and take its number from that year's series, not this year's. If that is not intended, go back and change the date.",
     "changeTheCompanyFromTheListAbove": "Change the company from the list above",
     "stockAdjustment": "Stock adjustment",
     "closeTheMovementForm": "Close the movement form",

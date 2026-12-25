@@ -194,9 +194,11 @@ async function PUT__raw(
       const name = typeof body.name === "string" ? body.name.trim() : "";
       if (!name) {
         return NextResponse.json({ error: "اسم المورد مطلوب", code: "NAME_REQUIRED", field: "name" }, { status: 400 });
+    }
 
     const tooLong = nameTooLong(name, "اسم المورد");
-    if (tooLong) return NextResponse.json(tooLong, { status: 400 });      }
+    if (tooLong) return NextResponse.json(tooLong, { status: 400 });
+
       data.name = name;
     }
     // The validated value, not the raw one: the field is stored the local way.

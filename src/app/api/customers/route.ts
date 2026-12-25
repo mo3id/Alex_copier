@@ -526,9 +526,11 @@ async function POST__raw(request: Request) {
 
     if (!name || typeof name !== "string" || name.trim() === "") {
       return NextResponse.json({ error: "اسم العميل مطلوب", code: "NAME_REQUIRED" }, { status: 400 });
+    }
 
     const tooLong = nameTooLong(name, "اسم العميل");
-    if (tooLong) return NextResponse.json(tooLong, { status: 400 });    }
+    if (tooLong) return NextResponse.json(tooLong, { status: 400 });
+
 
     // The type reaches Prisma directly, so an unknown value used to fail the
     // whole insert with a database error the accountant could not read.

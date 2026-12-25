@@ -2533,6 +2533,7 @@
     "deletedUser": "مستخدم محذوف"
   },
   "ui": {
+    "thisVoucherIsDatedInTheFuture": "تاريخ السند {p1} في المستقبل (النهارده {p2}). السند هيتسجل بتاريخ مستقبلي ورقمه هيكون من سلسلة سنة {p1} — مش سنة النهارده. لو ده مش مقصود، ارجع غيّر التاريخ.",
     "changeTheCompanyFromTheListAbove": "غيّر الشركة من القائمة فوق",
     "stockAdjustment": "تسوية مخزون",
     "closeTheMovementForm": "إغلاق نموذج الحركة",

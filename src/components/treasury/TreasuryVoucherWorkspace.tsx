@@ -664,6 +664,24 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       };
 
 
+      // A date in the future is asked about here, before the preview card: the
+      // card shows the voucher's number, and a number from 2032 read as "it was
+      // saved" while nothing had been posted yet.
+      const today = formatEgyptDateISO(new Date());
+      if (formDate && formDate > today) {
+        const goAhead = await confirmAction({
+          title: t("ui.warningPleaseConfirm"),
+          message: t("ui.thisVoucherIsDatedInTheFuture", { p1: formDate, p2: today }),
+          confirmLabel: t("ui.confirmAndContinue"),
+          dismissOnBackdrop: false,
+        });
+        if (!goAhead) {
+          toastInfo(t("ui.thePostingWasCancelledNo"));
+          return;
+        }
+        (payload as Record<string, unknown>).confirmFutureDate = true;
+      }
+
       // Nothing posts until the window has shown what this voucher will move.
       // The preview runs the same save and rolls it back, so the figures on
       // screen are the figures the save will write.

@@ -130,9 +130,11 @@ async function POST__raw(request: Request) {
 
     if (!name) {
       return NextResponse.json({ error: "اسم المنتج مطلوب", code: "NAME_REQUIRED" }, { status: 400 });
+    }
 
     const tooLong = nameTooLong(name, "اسم المنتج");
-    if (tooLong) return NextResponse.json(tooLong, { status: 400 });    }
+    if (tooLong) return NextResponse.json(tooLong, { status: 400 });
+
 
     const productType = typeof body.productType === "string" ? body.productType : "";
     if (!PRODUCT_TYPES.includes(productType)) {

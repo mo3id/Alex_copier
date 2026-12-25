@@ -108,3 +108,44 @@ describe("a long name cannot push the table around", () => {
     expect(products).toContain("title={product.name}");
   });
 });
+
+describe("the length check is not buried inside the empty-name branch", () => {
+  it("every route closes the required-name block before it checks the length", () => {
+    // The first version landed inside `if (!name) { ... }`, so it only ran for
+    // an empty name — the one case already refused — and a 197-character
+    // customer saved without a word.
+    const files = [
+      "src/app/api/customers/route.ts",
+      "src/app/api/customers/[id]/route.ts",
+      "src/app/api/products/route.ts",
+      "src/app/api/products/[id]/route.ts",
+      "src/app/api/suppliers/[id]/route.ts",
+      "src/app/api/companies/route.ts",
+      "src/app/api/companies/[id]/route.ts",
+      "src/app/api/users/route.ts",
+      "src/app/api/users/[id]/route.ts",
+      "src/app/api/treasury/route.ts",
+    ];
+    for (const file of files) {
+      const src = fs.readFileSync(path.join(process.cwd(), file), "utf8");
+      const check = src.indexOf("nameTooLong(");
+      expect(check, file).toBeGreaterThan(-1);
+      // The lines just before the check must close whatever block held the
+      // required-name refusal, not sit inside it.
+      const before = src.slice(Math.max(0, check - 400), check);
+      expect(/\n\s*\}\s*\n/.test(before), `${file} still has the check inside the if-block`).toBe(true);
+      expect(before).not.toMatch(/NAME_REQUIRED[^\n]*\n\s*$/);
+    }
+  });
+
+  it("the voucher screen asks about a future date before the preview card", () => {
+    const workspace = fs.readFileSync(
+      path.join(process.cwd(), "src/components/treasury/TreasuryVoucherWorkspace.tsx"),
+      "utf8",
+    );
+    const ask = workspace.indexOf('t("ui.thisVoucherIsDatedInTheFuture"');
+    const preview = workspace.indexOf("await openImpact(payload);");
+    expect(ask).toBeGreaterThan(-1);
+    expect(ask).toBeLessThan(preview);
+  });
+});
