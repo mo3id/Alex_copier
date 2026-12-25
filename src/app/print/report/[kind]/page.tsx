@@ -189,6 +189,23 @@ export default function ReportPrintPage() {
         if (!companyId) {
           const fallback = list.find((c) => c.isActive !== false) ?? list[0];
           if (fallback) companyId = fallback.id;
+          // A default that lands on a company with no books prints an empty
+          // sheet. Prefer the first company that actually has entries in the
+          // period; the sheet names the company it printed, so nothing is hidden
+          // and the reader can see which company they are holding.
+          for (const candidate of list) {
+            const probe = new URLSearchParams({ companyId: candidate.id, page: "1", pageSize: "1" });
+            probe.set("period", period || "thisMonth");
+            if (from) probe.set("from", from);
+            if (to) probe.set("to", to);
+            const probeRes = await fetch(`/api/accounting/journal?${probe.toString()}`, { cache: "no-store" });
+            if (!probeRes.ok) continue;
+            const probeData = (await probeRes.json().catch(() => null)) as { total?: number } | null;
+            if ((probeData?.total ?? 0) > 0) {
+              companyId = candidate.id;
+              break;
+            }
+          }
         }
         const company = list.find((c) => c.id === companyId);
         if (company) meta.push({ label: labels.company, value: company.nameAr || company.name });
