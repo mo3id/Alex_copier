@@ -270,6 +270,27 @@ async function discover() {
   vouchers.length = 0;
   vouchers.push(...settled);
 
+  // The list the owner reads is by id, with the number beside it for a human.
+  // A number is not a key: it repeats across companies, and a list keyed by
+  // number reads as a different set of rows than the one that will be deleted.
+  const voucherDetails = settled.map((v) => {
+    const full = voucherById.get(v.id)!;
+    return {
+      id: full.id,
+      voucherNumber: full.voucherNumber,
+      companyId: full.companyId ?? null,
+      company: full.company?.name ?? null,
+      treasuryId: full.treasuryId,
+      treasury: full.treasury.name,
+      direction: full.direction,
+      amount: Number(full.amount),
+      status: full.status,
+      isDeleted: full.isDeleted,
+      reversedTransactionId: full.reversedTransactionId ?? null,
+      description: full.description,
+    };
+  });
+
   const balancesAfter = balanceOf(allVouchers.filter((v) => !removedSet.has(v.id)));
 
   const journal = await prisma.journalEntry.findMany({
@@ -402,7 +423,7 @@ async function discover() {
     });
   }
 
-  return { excludedVouchers, balancesBefore, balancesAfter, heldBack: [...heldBack, ...heldFromBase], workshopBook, customers, suppliers, products, orders, purchases, expenses, payments, vouchers, orphan, journal, orphanPairs, payrollRuns, zeroStock };
+  return { voucherDetails, excludedVouchers, balancesBefore, balancesAfter, heldBack: [...heldBack, ...heldFromBase], workshopBook, customers, suppliers, products, orders, purchases, expenses, payments, vouchers, orphan, journal, orphanPairs, payrollRuns, zeroStock };
 }
 
 /**
@@ -516,7 +537,7 @@ async function main() {
     purchaseOrders: found.purchases.map((r) => r.id),
     expenses: found.expenses.map((r) => r.id),
     customerPayments: found.payments.map((r) => r.id),
-    treasuryVouchers: found.vouchers.map((r) => r.voucherNumber),
+    treasuryVouchers: found.voucherDetails,
     journalEntries: [...new Set([...found.journal, ...found.orphan, ...found.orphanPairs].map((e) => e.id))],
     payrollRuns: found.payrollRuns.map((r) => r.id),
   };
