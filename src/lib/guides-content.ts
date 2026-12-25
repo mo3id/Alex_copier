@@ -2491,7 +2491,9 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         effects: [
           "The default sale price fills a new invoice and can be changed per invoice.",
           "Every movement shows on the item card: purchase, sale, return, adjustment.",
+          "Archiving or deleting a product is refused while any stock is on hand: archiving only hides it from the lists, so a product holding 5 units kept its opening entry in the books against stock nobody could sell. The message names the quantity and says to clear it with a stock adjustment (or sell it), or to reverse the opening balance from «Opening balances», and then archive.",
         ],
+        note: "Archiving is not a way to clear a balance: a product holding stock cannot be archived, and one at zero archives normally with its whole history still readable in the statements.",
       },
       {
         id: "trade-ins",

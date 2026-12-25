@@ -18,7 +18,9 @@ const {
     $transaction: vi.fn(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx)),
     company: { findUnique: vi.fn() },
     supplier: { findUnique: vi.fn() },
-    warehouseInventory: { count: vi.fn(), deleteMany: vi.fn() },
+    // The archive is refused while stock is on hand, so the route reads the
+    // quantities before it decides; this store answers «none left».
+    warehouseInventory: { count: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn(async () => []) },
     salesOrderItem: { count: vi.fn() },
     purchaseOrderItem: { count: vi.fn() },
     returnTransaction: { count: vi.fn() },

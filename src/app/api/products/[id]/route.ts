@@ -144,6 +144,18 @@ async function PUT__raw(
       }
     }
     if ("isActive" in body) data.isActive = body.isActive === true;
+    // The edit screen's «نشط = لا» is the same archive as the list's button, and
+    // it stranded the opening entry the same way. Refuse it while stock is on
+    // hand, before anything is written.
+    if (data.isActive === false && existing.isActive !== false) {
+      const onHand = await stockOnHand(id);
+      if (Math.abs(onHand) > 0.0005) {
+        return NextResponse.json(
+          { error: stockBlocksArchiveMessage(existing.name, onHand), code: "PRODUCT_HAS_STOCK", stockOnHand: onHand },
+          { status: 409 },
+        );
+      }
+    }
     const minStock = parseMinStock(body.minStock, "minStock" in body);
     if (minStock === "invalid") {
       return NextResponse.json({ error: "الحد الأدنى للمخزون يجب أن يكون رقمًا لا يقل عن صفر", code: "INVALID_MIN_STOCK" }, { status: 400 });
@@ -284,6 +296,27 @@ async function PUT__raw(
   }
 }
 
+/**
+ * How much of this product the warehouses still hold, at any warehouse.
+ *
+ * Archiving a product with stock left on the shelf is what left a 500 opening
+ * entry in the journal for a product nobody could see or sell: the row left the
+ * catalogue and the books kept the inventory. The archive is refused while stock
+ * is on hand, and the message says how to clear it.
+ */
+async function stockOnHand(productId: string): Promise<number> {
+  const rows = await prisma.warehouseInventory.findMany({
+    where: { productId },
+    select: { quantity: true },
+  });
+  const total = rows.reduce((sum, row) => sum + Number(row.quantity ?? 0), 0);
+  return Math.round(total * 1000) / 1000;
+}
+
+function stockBlocksArchiveMessage(name: string, quantity: number): string {
+  return `الصنف «${name}» عليه ${quantity} في المخزون وقيد رصيد افتتاحي في الدفاتر. الأرشفة مش هتمسح الاتنين، فالحفظ مرفوض: صفّر الكمية بتسوية مخزون (أو بيعها)، أو اعكس الرصيد الافتتاحي من شاشة «الأرصدة الافتتاحية»، وبعدها أرشف الصنف.`;
+}
+
 async function DELETE__raw(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -310,6 +343,24 @@ async function DELETE__raw(
     // had already removed the product's empty stock rows — and left a DELETE row
     // in the log for a delete the user was told did not happen. The empty rows
     // are cleared inside the transaction below, where the product really goes.
+    const onHand = await stockOnHand(id);
+    if (Math.abs(onHand) > 0.0005) {
+      claimAudit("Product");
+      await auditTransaction(async (tx) => {
+        await recordAudit(tx, {
+          entity: "Product",
+          entityId: id,
+          action: "DELETE_REFUSED",
+          before: existing,
+          after: { ...existing, refusalReason: stockBlocksArchiveMessage(existing.name, onHand), stockOnHand: onHand },
+        });
+      });
+      return NextResponse.json(
+        { error: stockBlocksArchiveMessage(existing.name, onHand), code: "PRODUCT_HAS_STOCK", stockOnHand: onHand },
+        { status: 409 },
+      );
+    }
+
     const usage = await productUsage(id);
     if (usage.live > 0) {
       // Soft-disable instead: history must stay intact for reports. Archived
