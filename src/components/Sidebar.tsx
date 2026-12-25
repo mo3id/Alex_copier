@@ -139,9 +139,10 @@ const navGroups: NavGroup[] = [
   {
     key: "navigation.group.reports",
     collapsible: true,
-    // Nine links would dominate the sidebar, so this group starts closed and
-    // opens on demand.
-    defaultOpen: false,
+    // The reports were reachable only by a header nobody had a reason to open:
+    // the accountant could not find them at all. The group opens by default and
+    // stays collapsible for whoever wants the room back.
+    defaultOpen: true,
     items: [
       // Each report gets its own icon: the icon rail shows only this group, and
       // nine identical bar-chart icons read as one broken block.
