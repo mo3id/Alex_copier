@@ -10,7 +10,7 @@ import { useI18n, type TFn } from "@/i18n/context";
 import ExportButton from "@/components/ExportButton";
 import Pagination from "@/components/Pagination";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
-import { Printer } from "lucide-react";
+import { Printer, Scale } from "lucide-react";
 import { SectionIcon } from "@/components/design/PageSurface";
 
 interface AccountRow {
@@ -291,15 +291,21 @@ export default function AccountsPage() {
               {t("ui.createTheStandardAccounts")}
             </button>
             )}
+            {/* The opening-balances screen has no sidebar entry: this button is
+                the way in, so it has to read as an action and say what it is for,
+                not sit as a plain outline among the toolbar buttons. */}
             <Link
               href="/accounts/opening-balances"
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              title={t("ui.openingBalancesHint")}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100"
             >
+              <Scale size={15} />
               {t("ui.openingBalances")}
             </Link>
             {missingStandard && (
               <span className="text-xs text-amber-700">{t("ui.thisCompanyHasNoAccounts")}</span>
             )}
+            <span className="text-xs text-slate-500">{t("ui.openingBalancesWhereToFindIt")}</span>
             <div className="ms-auto flex flex-wrap items-center gap-2">
               <button
                 type="button"

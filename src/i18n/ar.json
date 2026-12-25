@@ -3851,6 +3851,8 @@
     "chooseTheCompanyToSee": "اختر الشركة لعرض حساباتها.",
     "createTheStandardAccounts": "إنشاء الحسابات القياسية",
     "openingBalances": "الأرصدة الافتتاحية",
+    "openingBalancesHint": "رصيد كل حساب أول المدة (ومخزون أول المدة) بيتسجل من هنا — ده اللي بيخلي ميزان المراجعة يبدأ بأرقام حقيقية.",
+    "openingBalancesWhereToFindIt": "الأرصدة الافتتاحية = الزر الأزرق اللي جنبك: منه بيتسجل رصيد كل حساب أول المدة.",
     "thisCompanyHasNoAccounts": "الشركة دي ملهاش حسابات لسه — الزرار بيعمل المجموعة القياسية مرة واحدة.",
     "accountName": "اسم الحساب",
     "addAnAccount": "إضافة حساب",

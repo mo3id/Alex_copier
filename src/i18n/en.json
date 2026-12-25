@@ -3851,6 +3851,8 @@
     "chooseTheCompanyToSee": "Choose the company to see its accounts.",
     "createTheStandardAccounts": "Create the standard accounts",
     "openingBalances": "Opening balances",
+    "openingBalancesHint": "Each account's opening balance — and the opening stock — is recorded here. It is what makes the trial balance start from real figures.",
+    "openingBalancesWhereToFindIt": "Opening balances = the blue button beside you: that is where each account's opening balance is recorded.",
     "thisCompanyHasNoAccounts": "This company has no accounts yet — the button creates the standard set once.",
     "accountName": "Account name",
     "addAnAccount": "Add an account",
