@@ -36,8 +36,8 @@ beforeEach(() => {
             description: "قيد اختبار",
             date: "2026-12-24T00:00:00.000Z",
             items: [
-              { accountId: "a1", debit: 300, credit: 0 },
-              { accountId: "a2", debit: 0, credit: 300 },
+              { account: { id: "a1", code: "1000", name: "نقدية" }, debit: 300, credit: 0 },
+              { account: { id: "a2", code: "2000", name: "دائنون" }, debit: 0, credit: 300 },
             ],
           },
         }),
@@ -69,5 +69,9 @@ describe("the journal hands a reversing entry to the manual screen", () => {
     // 300 from a1 and credited a2, so the reversal credits a1 and debits a2.
     const amounts = [...container.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]')].map((i) => i.value);
     expect(amounts).toEqual(["", "300", "300", ""]);
+    // Both pickers must come back filled: an empty account made the reversal
+    // look filled but refused to save.
+    const chosen = [...container.querySelectorAll<HTMLSelectElement>("select")].map((s) => s.value).filter((v) => v.startsWith("a"));
+    expect(chosen).toEqual(["a1", "a2"]);
   });
 });

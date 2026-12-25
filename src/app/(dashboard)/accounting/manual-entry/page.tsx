@@ -53,7 +53,12 @@ export default function ManualEntryPage() {
       .then((r) => r.json())
       .then((data) => {
         const entry = data?.entry as
-          | { entryNumber?: string; description?: string; date?: string; items?: { accountId: string; debit: number; credit: number }[] }
+          | {
+              entryNumber?: string;
+              description?: string;
+              date?: string;
+              items?: { accountId?: string; account?: { id?: string } | null; debit: number; credit: number }[];
+            }
           | undefined;
         if (!entry?.items?.length) {
           setError("تعذر تحميل القيد المطلوب عكسه.");
@@ -64,7 +69,9 @@ export default function ManualEntryPage() {
             rowCounter += 1;
             return {
               rowId: `entry-line-${rowCounter}`,
-              accountId: line.accountId,
+              // The API may answer with the account beside the line instead of
+              // its id: both shapes have to reach the picker.
+              accountId: line.accountId ?? line.account?.id ?? "",
               // Swapped on purpose: the reversal debits what was credited.
               debit: Number(line.credit) ? String(line.credit) : "",
               credit: Number(line.debit) ? String(line.debit) : "",

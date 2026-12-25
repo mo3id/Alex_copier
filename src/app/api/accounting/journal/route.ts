@@ -42,7 +42,10 @@ async function GET__raw(request: Request) {
         isVerified: true,
         createdAt: true,
         items: {
-          select: { debit: true, credit: true, account: { select: { code: true, name: true } } },
+          // The id travels with the line: the reversing-entry screen fills its
+          // account pickers from it, and without it the amounts arrived with two
+          // empty accounts.
+          select: { debit: true, credit: true, accountId: true, account: { select: { id: true, code: true, name: true } } },
           orderBy: { debit: "desc" },
         },
       },
