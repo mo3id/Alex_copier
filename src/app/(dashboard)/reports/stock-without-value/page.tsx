@@ -21,6 +21,8 @@ interface Row {
   unitCost: number;
   value: number;
   reason: "no-cost" | "no-entry" | "no-movement";
+  /** The product is archived or gone: the row names something nobody can sell. */
+  productArchived: boolean;
 }
 
 /**
@@ -89,7 +91,25 @@ export default function StockWithoutValueReportPage() {
 
   const columns = useCallback(
     (): ReportColumn<Row>[] => [
-      { key: "product", header: t("reports.sparePart"), render: (r) => r.productName, exportValue: (r) => r.productName },
+      {
+        key: "product",
+        header: t("reports.sparePart"),
+        // A row waiting for its opening entry and a row nobody can sell are two
+        // different problems: the second is an archived product whose stock no
+        // product screen shows, so the row says which one it is.
+        render: (r) =>
+          r.productArchived ? (
+            <span className="inline-flex flex-wrap items-center gap-1">
+              {r.productName}
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                {ar ? "صنف مؤرشف — مش في الكتالوج" : "Archived — not in the catalogue"}
+              </span>
+            </span>
+          ) : (
+            r.productName
+          ),
+        exportValue: (r) => (r.productArchived ? `${r.productName} (مؤرشف)` : r.productName),
+      },
       { key: "sku", header: "SKU", render: (r) => r.sku || "—", exportValue: (r) => r.sku || "", exportType: "text" },
       { key: "company", header: t("navigation.companies"), render: (r) => r.companyName, exportValue: (r) => r.companyName },
       { key: "warehouse", header: t("inventory.warehouse"), render: (r) => r.warehouseName, exportValue: (r) => r.warehouseName },
