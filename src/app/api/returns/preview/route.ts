@@ -219,7 +219,7 @@ async function POST__raw(request: Request) {
         : null,
       amounts: [
         { label: "إجمالي المرتجع", value: money(total), emphasis: true },
-        { label: "عدد الأسطر", value: rows.length },
+        { label: "عدد الأسطر", value: rows.length, format: "count" as const },
       ],
       effects,
       journal: null,

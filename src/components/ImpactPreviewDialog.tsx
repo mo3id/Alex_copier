@@ -22,6 +22,12 @@ export type ImpactAmount = {
   value: number;
   /** The figure the document is really about (the total), printed larger. */
   emphasis?: boolean;
+  /**
+   * A count is not money: «عدد الأسطر» printed as «1.00 ج.م» because every
+   * figure went through the currency formatter. Anything that is a number of
+   * things says so here.
+   */
+  format?: "money" | "count";
 };
 
 export type ImpactLine = {
@@ -158,7 +164,7 @@ export default function ImpactPreviewDialog({
                   >
                     <p className="text-xs text-slate-500">{amount.label}</p>
                     <p className={`mt-0.5 font-semibold text-slate-900 ${amount.emphasis ? "text-base" : ""}`}>
-                      {figure(amount.value)} ج.م
+                      {amount.format === "count" ? formatNumberAr(amount.value) : `${figure(amount.value)} ج.م`}
                     </p>
                   </div>
                 ))}

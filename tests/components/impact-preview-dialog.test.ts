@@ -128,6 +128,23 @@ describe("ImpactPreviewDialog", () => {
     expect(button("تأكيد الحفظ")?.disabled).toBe(true);
   });
 
+  it("prints a count as a count, not as money", async () => {
+    await render({
+      preview: {
+        ...preview,
+        amounts: [
+          { label: "إجمالي المرتجع", value: 300, emphasis: true },
+          { label: "عدد الأسطر", value: 1, format: "count" },
+        ],
+      },
+    });
+    const shown = container.textContent ?? "";
+    // «عدد الأسطر 1.00 ج.م» read as a price for a line.
+    expect(shown).toContain("عدد الأسطر");
+    expect(shown).toContain("1");
+    expect(shown).not.toContain("1.00");
+  });
+
   it("prints Latin digits, never Arabic-Indic ones", async () => {
     await render({});
     const shown = container.textContent ?? "";
