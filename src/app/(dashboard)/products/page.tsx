@@ -16,7 +16,7 @@ import { duplicateProductMessage } from "@/lib/product-name";
 import ImportDialog from "@/components/ImportDialog";
 import { Eye, Package, Printer, Pencil, Plus, Save, Trash2, Upload, Wrench } from "lucide-react";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
-import { useConfirm, useToast } from "@/components/UIProvider";
+import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
 import { hasProductNameConflict } from "@/lib/product-name-conflict";
 import FormModal from "@/components/FormModal";
@@ -95,6 +95,7 @@ export default function ProductsPage() {
   const { t, dir, locale } = useI18n();
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError } = useToast();
+  const askReason = useReasonConfirm();
   const [products, setProducts] = useState<Product[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [inventoryByProduct, setInventoryByProduct] = useState<Record<string, number>>({});
@@ -355,6 +356,10 @@ export default function ProductsPage() {
     let message = product
       ? `${t("products.deleteConfirm")} (${product.name})`
       : t("products.deleteConfirm");
+    // What the confirm says has to be what the route does. An archived product is
+    // deleted for good (with whatever stock is left on it), and the old sentence
+    // promised «هيتأرشف» while the row disappeared.
+    let permanent = product?.isActive === false;
     try {
       const usageRes = await fetch(`/api/products/${id}?usage=1`, { cache: "no-store" });
       if (usageRes.ok) {
@@ -362,20 +367,50 @@ export default function ProductsPage() {
         const details: Array<{ label: string; count: number }> = Array.isArray(usage?.usage) ? usage.usage : [];
         const list = details.filter((detail) => detail.count > 0).map((detail) => `${detail.label}: ${detail.count}`).join("، ");
         if (usage?.referenced) {
+          permanent = false;
           message = dir === "rtl"
             ? t("ui.productP1IsStillLinked", { p1: product?.name || id, p2: list })
             : `Product "${product?.name || id}" is still referenced (${list}) and will be archived instead of deleted. Continue?`;
         } else {
+          permanent = true;
           message = dir === "rtl"
-            ? t("ui.productP1IsNotLinked", { p1: product?.name || id })
-            : `Product "${product?.name || id}" has no references and will be deleted permanently. Continue?`;
+            ? `الصنف «${product?.name || id}» مش مرتبط بأي مستند، وده **حذف نهائي**: بيتشال من الكتالوج ومعاه أي رصيد مخزون متبقي. عشان تأكّد، اكتب اسم الصنف بالحرف في خانة السبب.`
+            : `Product "${product?.name || id}" has no documents and will be deleted permanently, together with any stock left on it. Type the product's name to confirm.`;
         }
       }
     } catch {
       // fall back to default confirm message
     }
-    if (!(await confirmAction({ message }))) return;
-    const res = await fetch(`/api/products/${id}`, { method: "DELETE" });
+    let reason = "";
+    if (permanent) {
+      // A mis-click on the wrong row deleted a real product at 23:34. Typing its
+      // name is the one check a mis-click cannot pass; the server checks it too.
+      const answer = await askReason({
+        title: dir === "rtl" ? "حذف نهائي لصنف" : "Delete a product permanently",
+        message,
+        reasonLabel: dir === "rtl" ? `اكتب اسم الصنف للتأكيد: ${product?.name ?? ""}` : `Type the product name to confirm: ${product?.name ?? ""}`,
+        reasonPlaceholder: product?.name ?? "",
+        confirmLabel: dir === "rtl" ? "حذف نهائي" : "Delete permanently",
+        dismissOnBackdrop: false,
+      });
+      if (!answer.confirmed) return;
+      if (answer.reason.trim() !== (product?.name ?? "").trim()) {
+        toastError(
+          dir === "rtl"
+            ? `الاسم مش مطابق — مفيش حاجة اتحذفت. اكتب «${product?.name ?? ""}» بالحرف.`
+            : `The name does not match — nothing was deleted. Type "${product?.name ?? ""}" exactly.`,
+        );
+        return;
+      }
+      reason = answer.reason.trim();
+    } else if (!(await confirmAction({ message }))) {
+      return;
+    }
+    const res = await fetch(`/api/products/${id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirmName: product?.name ?? "", reason }),
+    });
     const data = await res.json().catch(() => null);
     setError("");
     if (!res.ok) {

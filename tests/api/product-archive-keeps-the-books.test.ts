@@ -53,7 +53,12 @@ vi.mock("@/lib/record-usage", async (importOriginal) => {
 import { DELETE, PUT } from "@/app/api/products/[id]/route";
 
 const params = { params: Promise.resolve({ id: "p1" }) };
-const del = () => new Request("http://localhost/api/products/p1", { method: "DELETE" });
+const del = (body: unknown = { confirmName: "تيست صنف 25/12", reason: "تيست" }) =>
+  new Request("http://localhost/api/products/p1", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 const put = (body: unknown) =>
   new Request("http://localhost/api/products/p1", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -174,6 +179,18 @@ describe("D4: archiving a product with stock on hand", () => {
         before: expect.objectContaining({ name: "تيست صنف 25/12", companyId: "company1" }),
       }),
     );
+  });
+
+  it("refuses a permanent delete whose typed name does not match", async () => {
+    // D20: the 23:34 delete was one click on the wrong row. The name has to be
+    // typed, and the server checks it, not just the dialog.
+    mocks.prisma.warehouseInventory.findMany.mockResolvedValue([]);
+    mocks.productUsage.mockResolvedValue({ live: 0, details: [] });
+    const res = await DELETE(del({ confirmName: "جركن تاني", reason: "تيست" }), params);
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe("PRODUCT_DELETE_NAME_REQUIRED");
+    expect(mocks.tx.product.delete).not.toHaveBeenCalled();
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
   });
 
   it("allows the archive once the stock is off the shelf", async () => {

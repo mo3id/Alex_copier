@@ -346,6 +346,12 @@ async function DELETE__raw(
     }
 
     const { id } = await params;
+    // A permanent delete asks the person to type the product's own name. A click
+    // on the wrong row deleted a real product at 23:34 with nothing to catch it;
+    // typing the name is the one check a mis-click cannot pass.
+    const body = (await request.json().catch(() => null)) as { confirmName?: unknown; reason?: unknown } | null;
+    const confirmName = typeof body?.confirmName === "string" ? body.confirmName.trim() : "";
+    const deleteReason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 300) : "";
     const existing = await prisma.product.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json({ error: "المنتج غير موجود", code: "PRODUCT_NOT_FOUND" }, { status: 404 });
@@ -431,6 +437,17 @@ async function DELETE__raw(
       );
     }
 
+    // The row really goes from here, so the name has to be typed first.
+    if (confirmName !== existing.name.trim()) {
+      return NextResponse.json(
+        {
+          error: `الحذف النهائي محتاج تأكيد: اكتب اسم الصنف «${existing.name}» بالحرف في خانة التأكيد. مفيش حاجة اتحذفت.`,
+          code: "PRODUCT_DELETE_NAME_REQUIRED",
+        },
+        { status: 400 },
+      );
+    }
+
     // Nothing live points here, so the row really goes. What is cleared first is
     // only what carries no effect: movement history of an empty balance, stock
     // rows at zero, spare-part compatibilities and replacement links. Anything
@@ -451,8 +468,8 @@ async function DELETE__raw(
         after: {
           ...existing,
           ...(Math.abs(onHand) > 0.0005
-            ? { stockRemoved: onHand, reason: "حذف صنف مؤرشف — تصفية رصيد مخزون بلا صنف في القائمة" }
-            : {}),
+            ? { stockRemoved: onHand, reason: deleteReason || "حذف صنف مؤرشف — تصفية رصيد مخزون بلا صنف في القائمة" }
+            : { reason: deleteReason || "حذف نهائي من شاشة المنتجات" }),
         },
       });
       await tx.stockMovement.deleteMany({ where: { productId: id } });
