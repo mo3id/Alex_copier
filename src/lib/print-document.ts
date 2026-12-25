@@ -5,6 +5,41 @@ export function printHtmlDocument(html: string, title: string): Promise<void> {
   // for the case where the popup is blocked.
   if (typeof window !== "undefined" && typeof window.open === "function" && typeof URL !== "undefined") {
     try {
+      // The document used to open as a blob:, which has no address a person can
+      // reopen, bookmark or hand to someone else. It is handed to a real page
+      // instead: the HTML waits in sessionStorage under a one-off key and
+      // /print/view/<key> serves it as a normal tab that prints itself.
+      const key = `print-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      try {
+        window.sessionStorage.setItem(key, html);
+      } catch {
+        // Storage full or blocked: fall through to the blob below.
+      }
+      const stored = (() => {
+        try {
+          return window.sessionStorage.getItem(key) !== null;
+        } catch {
+          return false;
+        }
+      })();
+      if (stored) {
+        const tab = window.open(`/print/view/${key}`, "_blank");
+        if (tab) {
+          window.setTimeout(() => {
+            try {
+              window.sessionStorage.removeItem(key);
+            } catch {
+              /* the tab already has the document */
+            }
+          }, 120_000);
+          return Promise.resolve();
+        }
+        try {
+          window.sessionStorage.removeItem(key);
+        } catch {
+          /* nothing to clean */
+        }
+      }
       const printable = html.includes("</body>")
         ? html.replace("</body>", "<script>window.addEventListener('load',function(){setTimeout(function(){window.print()},150)})</script></body>")
         : html;
