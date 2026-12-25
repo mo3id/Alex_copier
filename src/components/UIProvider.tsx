@@ -422,7 +422,7 @@ export default function UIProvider({ children }: { children: ReactNode }) {
           const options = confirmState.kind === "reason" ? confirmState.options : confirmState.options;
           return (
             <div
-              className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-[1px]"
+              className="pointer-events-auto fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-[1px]"
               onClick={() => {
                 if (options.dismissOnBackdrop !== false) settle(false);
               }}
@@ -431,7 +431,11 @@ export default function UIProvider({ children }: { children: ReactNode }) {
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="confirm-dialog-title"
-                className="w-full max-w-md cursor-default overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+                // The width is stated outright: a card that stretches to the
+                // page width is a bar across the form, and that is how the
+                // payroll warning was drawn while every other question was a
+                // card.
+                className="w-[min(480px,calc(100vw-1.5rem))] max-w-[480px] cursor-default overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="bg-gradient-to-r from-red-50 to-rose-50 px-4 pb-4 pt-5 sm:px-6">
