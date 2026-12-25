@@ -709,24 +709,31 @@ export async function loadStockWithoutValue(companyId?: string | null): Promise<
   if (stock.length === 0) return [];
 
   const productIds = [...new Set(stock.map((row) => row.productId))];
-  const [movements, productOpeningEntries, openingLines, purchaseEntries] = await Promise.all([
+  // One round trip, not two: the two journal lookups are the same table with
+  // different reference types, and the purchase half is bounded to the company
+  // being read instead of every purchase entry the system ever posted.
+  const [movements, entryRefs, openingLines] = await Promise.all([
     prisma.stockMovement.findMany({
       where: { productId: { in: productIds }, movementType: { in: ["OPENING_IN", "PURCHASE_IN", "INTER_COMPANY_IN", "ADJUSTMENT_IN", "ADJUSTMENT", "SALE_RETURN_IN", "ENGINEER_RETURN"] } },
       select: { productId: true, movementType: true, purchaseOrderId: true, referenceId: true },
     }),
     prisma.journalEntry.findMany({
-      where: { referenceType: "PRODUCT_OPENING_STOCK", referenceId: { in: productIds } },
-      select: { referenceId: true },
+      where: {
+        OR: [
+          { referenceType: "PRODUCT_OPENING_STOCK", referenceId: { in: productIds } },
+          { referenceType: "PurchaseOrder", ...(companyId ? { companyId } : {}) },
+        ],
+      },
+      select: { referenceType: true, referenceId: true },
     }),
     prisma.openingBalanceLine.findMany({
       where: { kind: "STOCK", refId: { in: productIds } },
       select: { refId: true },
     }),
-    prisma.journalEntry.findMany({
-      where: { referenceType: "PurchaseOrder" },
-      select: { referenceId: true },
-    }),
   ]);
+
+  const productOpeningEntries = entryRefs.filter((entry) => entry.referenceType === "PRODUCT_OPENING_STOCK");
+  const purchaseEntries = entryRefs.filter((entry) => entry.referenceType === "PurchaseOrder");
 
   const coveredByOpeningEntry = new Set([
     ...productOpeningEntries.map((entry) => entry.referenceId ?? ""),
