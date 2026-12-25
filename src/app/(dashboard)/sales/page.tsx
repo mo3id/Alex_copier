@@ -1242,7 +1242,10 @@ export default function SalesPage() {
     // reconcile a branch or a bank account from a silent fallback.
     const cashComingIn = form.paymentMethod === "CASH" || (parseFloat(form.paidAmount) || 0) > 0;
     if (formMode !== "tradeIn" && cashComingIn && !form.treasuryId) {
-      setFormFieldErrors({ treasury: t("ui.chooseTheTreasuryToPayFrom").replace("هتتصرف منها الدفعة", "هتتحصّل فيها") });
+      // The rule is conditional, so the sentence states the condition: the
+      // treasury is required *because* the payment is cash.
+      setFormFieldErrors({ treasury: "الدفع نقدي — اختر الخزينة اللي هيتحصّل فيها المبلغ قبل الحفظ." });
+      requestAnimationFrame(() => document.getElementById("treasury_2")?.focus());
       return;
     }
 
