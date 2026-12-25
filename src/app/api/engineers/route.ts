@@ -8,6 +8,7 @@ import { ownEngineerId } from "@/lib/engineer-scope";
 import { checkEgyptPhone, normalizePhone, PHONE_ERROR_AR } from "@/lib/phone";
 import { REFERENCE_TAGS, invalidateReference } from "@/lib/reference-cache";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
+import { sealCredential } from "@/lib/credentials";
 
 const OPEN_STATUSES = ["NEW", "ASSIGNED", "VISITED", "REASSIGNED"];
 
@@ -169,7 +170,17 @@ async function POST__raw(request: Request) {
       let linkedId = userId;
       if (createAccount) {
         const account = await tx.user.create({
-          data: { name, phone: accountPhone, passwordHash: passwordHash as string, role: "ENGINEER" },
+          data: {
+            name,
+            phone: accountPhone,
+            passwordHash: passwordHash as string,
+            // The readable copy the users screen reveals. Without it the
+            // accountant cannot tell the engineer his password: the eye was
+            // there for accounts made on the users screen and missing for the
+            // logins made here, for the same kind of account.
+            displayPassword: sealCredential(accountPassword),
+            role: "ENGINEER",
+          },
           select: { id: true },
         });
         linkedId = account.id;

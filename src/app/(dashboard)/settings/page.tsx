@@ -810,7 +810,19 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                                     )}
                                   </button>
                                 ) : (
-                                  <span className="text-xs text-gray-400">—</span>
+                                  // No readable copy was stored for this
+                                  // account, so there is nothing to reveal. The
+                                  // way out is to set one, so the cell says that
+                                  // and opens the dialog that does it instead of
+                                  // showing a dash nobody can act on.
+                                  <button
+                                    type="button"
+                                    onClick={() => openEdit(user)}
+                                    title={t("settings.noStoredPassword")}
+                                    className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 transition hover:bg-amber-100"
+                                  >
+                                    {t("settings.setAPassword")}
+                                  </button>
                                 )}
                               </div>
                             </td>

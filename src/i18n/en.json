@@ -1359,6 +1359,8 @@
     "title": "Users"
   },
   "settings": {
+    "setAPassword": "Set a password",
+    "noStoredPassword": "No readable password was stored for this account. Set one here so you can hand it to the employee.",
     "title": "Users",
     "language": "Language",
     "company": "Company",
