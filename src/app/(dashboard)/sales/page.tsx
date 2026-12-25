@@ -1,5 +1,6 @@
 "use client";
 
+import SortableTh from "@/components/SortableTh";
 import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import { DEFAULT_VAT_RATE, resolveTaxRate } from "@/lib/vat";
 import {
@@ -477,6 +478,8 @@ export default function SalesPage() {
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 25;
   const [total, setTotal] = useState(0);
+  // The order the whole list is read in, newest first to start with.
+  const [sort, setSort] = useState<{ field: string; dir: "asc" | "desc" }>({ field: "orderDate", dir: "desc" });
   const [serverStats, setServerStats] = useState({ totalOrders: 0, totalValue: 0, paid: 0, unpaid: 0 });
   /** The id this invoice attempt sends, reused until the invoice is saved. */
   const saleClientRequestId = useRef<string>("");
@@ -494,6 +497,8 @@ export default function SalesPage() {
     if (dateFrom) query.set("from", dateFrom);
     if (dateTo) query.set("to", dateTo);
     if (search.trim()) query.set("q", search.trim());
+    query.set("sort", sort.field);
+    query.set("dir", sort.dir);
     const res = await fetch(`/api/sales?${query.toString()}`, { cache: "no-store" });
     if (!res.ok) return;
     const body = await res.json().catch(() => null);
@@ -2611,7 +2616,11 @@ export default function SalesPage() {
 
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row md:items-center md:flex-wrap">
-          <div className="w-full md:w-80 md:flex-none"><SearchInput value={search} onChange={setSearch} placeholder={t("sales.searchPlaceholder")} /></div>
+          <div className="w-full md:w-80 md:flex-none">
+            <SearchInput value={search} onChange={setSearch} placeholder={t("sales.searchPlaceholder")} />
+            {/* A filtered list has to say how much it found. */}
+            <span className="mt-1 block text-xs font-medium text-slate-500">{t("ui.p1Results", { p1: total })}</span>
+          </div>
           <FilterSelect value={paymentFilter} onChange={(v) => { setPaymentFilter(v); setPage(1); }} options={Object.entries(PAYMENT_STATUS_LABELS(t)).map(([value, label]) => ({ value, label }))} allLabel={`${t("sales.paymentStatus")} — ${t("common.all")}`} className="md:w-40" />
           <FilterSelect value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1); }} options={Object.entries(ORDER_TYPE_LABELS(t)).map(([value, label]) => ({ value, label }))} allLabel={`${t("sales.typeFilter")} — ${t("common.all")}`} className="md:w-40" />
           <DateRangeFilter from={dateFrom} to={dateTo} onFromChange={(v) => { setDateFrom(v); setPage(1); }} onToChange={(v) => { setDateTo(v); setPage(1); }} />
@@ -2641,16 +2650,16 @@ export default function SalesPage() {
             <table className="w-full min-w-[900px]">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("sales.orderNumber")}</th>
+                  <SortableTh label={t("sales.orderNumber")} field="invoiceNumber" current={sort} className="px-4 py-3 text-start text-sm font-medium text-gray-500" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "invoiceNumber", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.company")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("sales.customer")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("sales.orderType")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("sales.category")}</th>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("sales.total")}</th>
+                  <SortableTh label={t("sales.total")} field="total" current={sort} className="px-4 py-3 text-start text-sm font-medium text-gray-500" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "total", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("sales.discount")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("sales.paymentMethod")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("sales.paymentStatus")}</th>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.date")}</th>
+                  <SortableTh label={t("common.date")} field="orderDate" current={sort} dateFields={["orderDate"]} className="px-4 py-3 text-start text-sm font-medium text-gray-500" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "orderDate", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.actions")}</th>
                 </tr>
               </thead>

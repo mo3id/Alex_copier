@@ -11,6 +11,7 @@ import { displayOrderReference } from "@/lib/order-reference";
 import { postJournalEntry, resolveAccountId, type JournalLine, AccountingError } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
 import { parseDayStart, parseDayEnd } from "@/lib/date-input";
+import { orderByOf, resolveSort } from "@/lib/list-sort";
 import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
@@ -36,6 +37,9 @@ import {
   parseTradeIns,
   tradeInCreditTotal,
 } from "@/lib/trade-in-items";
+
+/** The columns the sales list can be ordered by. */
+const SALE_SORT_FIELDS = ["orderDate", "invoiceNumber", "total", "createdAt"] as const;
 
 async function GET__raw(request: Request) {
   try {
@@ -86,9 +90,20 @@ async function GET__raw(request: Request) {
     const paged = Boolean(pageParam);
     const page = Math.max(1, Number(pageParam ?? 1) || 1);
 
+    // The order travels with the request and applies to the whole filtered set
+    // before the page window; only a column this list offers is accepted.
+    const sort = resolveSort(searchParams, SALE_SORT_FIELDS, { field: "orderDate", dir: "desc" });
+    const orderBy = orderByOf(sort, {
+      orderDate: { orderDate: "desc" },
+      invoiceNumber: { invoiceNumber: "desc" },
+      total: { total: "desc" },
+      createdAt: { createdAt: "desc" },
+    });
+
     const [sales, invoices, liveSaleReceipts, liveIcTreasuryLegs] = await Promise.all([
       prisma.salesOrder.findMany({
         where: listWhere,
+        orderBy: [orderBy, { id: "desc" }],
         ...(paged ? { skip: (page - 1) * pageSize, take: pageSize } : {}),
         // Only what the table and the edit dialog read. The rows used to carry
         // the whole customer, company, engineer, product and trade-in records —
@@ -145,7 +160,6 @@ async function GET__raw(request: Request) {
           installments: true,
           returns: { where: { status: { in: ["APPROVED", "COMPLETED"] } }, select: { total: true } },
         },
-        orderBy: { createdAt: "desc" },
       }),
       prisma.interCompanyInvoice.findMany({
         select: {
