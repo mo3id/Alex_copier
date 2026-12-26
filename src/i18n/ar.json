@@ -3622,6 +3622,7 @@
     "theCustomerWasAdded": "تمت إضافة العميل بنجاح",
     "remaining": "المتبقي:",
     "couldNotLoadTheCompanies": "تعذر تحميل الشركات.",
+    "couldNotLoadTheList": "تعذر تحميل القائمة — حاول تاني",
     "couldNotLoadTheEntries": "تعذر تحميل القيود.",
     "couldNotLoadTheTrial": "تعذر تحميل ميزان المراجعة.",
     "anErrorOccurred": "حدث خطأ.",

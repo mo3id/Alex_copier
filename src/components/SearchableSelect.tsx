@@ -157,6 +157,10 @@ export default function SearchableSelect({
   }, [remoteSearch]);
   const [remoteOptions, setRemoteOptions] = useState<SearchableOption[]>([]);
   const [remoteLoading, setRemoteLoading] = useState(false);
+  // A picker whose request failed looked exactly like a picker with no matches:
+  // an empty list and no word about it. The reader kept typing into a dead box.
+  const [remoteError, setRemoteError] = useState(false);
+  const [remoteRetry, setRemoteRetry] = useState(0);
   const remoteSeq = useRef(0);
 
   const selected = useMemo(() => {
@@ -180,6 +184,7 @@ export default function SearchableSelect({
     if (!load) return;
     const seq = ++remoteSeq.current;
     setRemoteLoading(true);
+    setRemoteError(false);
     const timer = window.setTimeout(() => {
       void load(query)
         .then((rows) => {
@@ -188,11 +193,14 @@ export default function SearchableSelect({
           setRemoteLoading(false);
         })
         .catch(() => {
-          if (seq === remoteSeq.current) setRemoteLoading(false);
+          if (seq !== remoteSeq.current) return;
+          setRemoteOptions([]);
+          setRemoteLoading(false);
+          setRemoteError(true);
         });
     }, query ? 220 : 0);
     return () => window.clearTimeout(timer);
-  }, [isRemote, open, query]);
+  }, [isRemote, open, query, remoteRetry]);
 
   const [renderLimit, setRenderLimit] = useState(MAX_RENDER);
   const visible = useMemo(() => filtered.slice(0, renderLimit), [filtered, renderLimit]);
@@ -374,7 +382,25 @@ export default function SearchableSelect({
 
         {filtered.length === 0 && (
           <div className="px-3 py-6 text-center text-sm text-gray-400">
-            {isRemote && remoteLoading ? t("ui.searching") : emptyText}
+            {remoteError ? (
+              <span className="flex flex-col items-center gap-2">
+                <span className="text-rose-600">{t("ui.couldNotLoadTheList")}</span>
+                <button
+                  type="button"
+                  className="font-medium text-blue-600 hover:underline"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setRemoteRetry((n) => n + 1);
+                  }}
+                >
+                  {t("common.retry")}
+                </button>
+              </span>
+            ) : isRemote && remoteLoading ? (
+              t("ui.searching")
+            ) : (
+              emptyText
+            )}
           </div>
         )}
         {filtered.length > visible.length && (

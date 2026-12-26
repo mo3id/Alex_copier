@@ -659,9 +659,12 @@ export default function SalesPage() {
       if (query.trim()) params.set("q", query.trim());
       if (companyId) params.set("company", companyId);
       const res = await fetch(`/api/customers?${params.toString()}`, { cache: "no-store" });
-      if (!res.ok) return [];
-      const rows = await res.json().catch(() => []);
-      if (!Array.isArray(rows)) return [];
+      // A failed search used to answer with an empty list, which the picker drew
+      // as «no matches»: the reader typed a customer's name into a dead box and
+      // was told the customer does not exist. Say the list could not be loaded.
+      if (!res.ok) throw new Error("CUSTOMERS_UNAVAILABLE");
+      const rows = await res.json().catch(() => null);
+      if (!Array.isArray(rows)) throw new Error("CUSTOMERS_UNAVAILABLE");
       setCustomers((current) => {
         const byId = new Map(current.map((row) => [row.id, row]));
         for (const row of rows as { id: string; name: string }[]) byId.set(row.id, { ...byId.get(row.id), ...row } as (typeof current)[number]);

@@ -3622,6 +3622,7 @@
     "theCustomerWasAdded": "The customer was added",
     "remaining": "Remaining:",
     "couldNotLoadTheCompanies": "Could not load the companies.",
+    "couldNotLoadTheList": "Could not load the list — try again",
     "couldNotLoadTheEntries": "Could not load the entries.",
     "couldNotLoadTheTrial": "Could not load the trial balance.",
     "anErrorOccurred": "An error occurred.",

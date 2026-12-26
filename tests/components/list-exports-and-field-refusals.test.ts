@@ -60,3 +60,17 @@ describe("no form answers a bare «مطلوب»", () => {
     expect(suppliers).toContain('اكتب «${t("suppliers.name")}»');
   });
 });
+
+describe("a picker that could not load its list says so", () => {
+  it("the searchable picker shows the failure and a retry", () => {
+    const picker = read("src/components/SearchableSelect.tsx");
+    expect(picker).toContain("remoteError");
+    expect(picker).toContain('t("ui.couldNotLoadTheList")');
+    expect(picker).toContain("setRemoteRetry");
+  });
+
+  it("a failed customer search is an error, not an empty list", () => {
+    const sales = read("src/app/(dashboard)/sales/page.tsx");
+    expect(sales).toContain('throw new Error("CUSTOMERS_UNAVAILABLE")');
+  });
+});
