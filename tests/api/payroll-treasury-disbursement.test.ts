@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
   const db: Record<string, any> = {
-    payrollRun: { findUnique: vi.fn(), update: vi.fn() },
+    payrollRun: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     treasury: { findFirst: vi.fn() },
     // The payout voucher is linked back to its run after it posts.
     treasuryTransaction: { update: vi.fn() },
@@ -68,6 +68,7 @@ describe("disbursePayrollRun - the treasury is the path", () => {
     db.account.findFirst.mockResolvedValue({ id: "acc-treasury", name: "الخزينة" });
     db.journalEntry.create.mockResolvedValue({ id: "je-payout-1" });
     db.payrollRun.update.mockResolvedValue({ ...run });
+    db.payrollRun.updateMany.mockResolvedValue({ count: 1 });
     db.approvalLog.create.mockResolvedValue({ id: "log-1" });
     db["$transaction"].mockImplementation((fn: (tx: unknown) => unknown) => fn(db));
     // The HR settings point the payout at a BANK account. That must not be the
@@ -101,6 +102,38 @@ describe("disbursePayrollRun - the treasury is the path", () => {
     expect(updated.disbursementMethod).toBe("CASH");
     expect(updated.treasuryAccountId).toBe("acc-treasury");
     expect(updated.disbursementJournalEntryId).toBe("je-payout-1");
+  });
+
+  it("pays a sheet once even when two clicks both read it as unpaid", async () => {
+    // Both requests pass the `disbursedAt` check above the transaction, because
+    // neither had written it yet. The claim inside the transaction is what makes
+    // the second one lose, so only one payout voucher is ever posted.
+    db.payrollRun.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+
+    const results = await Promise.allSettled([
+      disbursePayrollRun({ runId: run.id, actorId: "user-1" }),
+      disbursePayrollRun({ runId: run.id, actorId: "user-2" }),
+    ]);
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(String(rejected.reason?.message ?? rejected.reason)).toMatch(/صرف/);
+    expect(mocks.postTreasuryTransaction).toHaveBeenCalledTimes(1);
+    expect(db.journalEntry.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("claims the payout before anything is posted", async () => {
+    await disbursePayrollRun({ runId: run.id, actorId: "user-1" });
+
+    const claim = db.payrollRun.updateMany.mock.calls[0][0];
+    expect(claim.where).toEqual({ id: run.id, disbursedAt: null });
+    // The claim has to happen before the voucher exists, or the second request
+    // would post its own payout before finding out it lost.
+    const claimOrder = db.payrollRun.updateMany.mock.invocationCallOrder[0];
+    const voucherOrder = mocks.postTreasuryTransaction.mock.invocationCallOrder[0];
+    expect(claimOrder).toBeLessThan(voucherOrder);
   });
 
   it("refuses to pay when the company has no treasury", async () => {

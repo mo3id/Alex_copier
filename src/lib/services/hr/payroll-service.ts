@@ -76,6 +76,37 @@ export function calculateAnnualTax(
 
 export const calculateTaxForTaxableIncome = calculateAnnualTax;
 
+/**
+ * The two social-insurance shares for one employee, from the company's policy.
+ *
+ * The contribution is charged on the insured wage: the basic salary, held
+ * between the policy's floor and its ceiling. A switched-off policy contributes
+ * nothing. Both shares are rounded to the piastre so the accrual entry balances
+ * to the cent.
+ */
+export function computeSocialInsurance(
+  policy: {
+    insuranceEnabled?: boolean | null;
+    insuranceEmployeeRate?: number | null;
+    insuranceCompanyRate?: number | null;
+    insuranceMinSalary?: number | null;
+    insuranceMaxSalary?: number | null;
+  },
+  basicSalary: number,
+): { employee: number; company: number } {
+  if (!policy?.insuranceEnabled) return { employee: 0, company: 0 };
+  const basic = Math.max(0, Number(basicSalary) || 0);
+  const floor = Math.max(0, Number(policy.insuranceMinSalary) || 0);
+  const ceiling = Number(policy.insuranceMaxSalary) || 0;
+  let insuredWage = Math.max(basic, floor);
+  if (ceiling > 0) insuredWage = Math.min(insuredWage, ceiling);
+  const round = (value: number) => Math.round(value * 100) / 100;
+  return {
+    employee: round((insuredWage * (Number(policy.insuranceEmployeeRate) || 0)) / 100),
+    company: round((insuredWage * (Number(policy.insuranceCompanyRate) || 0)) / 100),
+  };
+}
+
 export async function calculateMonthlyPayroll(
   companyId: string,
   month: number,
@@ -383,9 +414,19 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
       itemComponents.push({ label: "قسط قرض (Loan Installment)", type: "DEDUCTION", amount: loansAmount });
     }
 
-    // Social Insurance - disabled: do not deduct from employees
-    const employeeInsuranceAmount = 0;
-    const companyInsuranceAmount = 0;
+    // Social insurance, read from the company's own policy. It used to be two
+    // hard-coded zeros under a «disabled» comment: a company with 11% employee
+    // and 18.75% company shares configured still paid every employee their full
+    // gross and never booked the company's share as a cost. The contribution is
+    // on the insured wage — the basic salary, held between the policy's floor and
+    // ceiling — and only while the policy is switched on.
+    const { employee: employeeInsuranceAmount, company: companyInsuranceAmount } = computeSocialInsurance(
+      settings,
+      basicSalary,
+    );
+    if (employeeInsuranceAmount > 0) {
+      itemComponents.push({ label: "تأمينات اجتماعية (حصة الموظف)", type: "DEDUCTION", amount: employeeInsuranceAmount });
+    }
 
     // Gross salary
     const grossSalary = Math.round((basicSalary + allowancesAmount + overtimeAmount + bonusesAmount) * 100) / 100;
@@ -728,7 +769,11 @@ export async function approvePayrollRun(runId: string, actorId?: string) {
   // accrual, and locking validates the same accounts: with a missing treasury or
   // bank account the sheet ended up posted but unlocked — an entry in the books
   // and a run stuck on «معتمد». Nothing is posted unless the accounts are whole.
-  const mapping = await validatePayrollAccountMapping(run.companyId);
+  // Approving posts the accrual, and an accrual never touches a cash box: the
+  // treasury is checked when the money is locked and paid, not here. Requiring it
+  // here refused every approval for a company whose treasury was not linked yet,
+  // so its payroll never reached the books at all (D50).
+  const mapping = await validatePayrollAccountMapping(run.companyId, { requireTreasury: false });
   if (!mapping.isValid) {
     throw new Error(
       `مش هنعتمد الكشف لأن حسابات الرواتب مش مكتملة، ومفيش أي قيد هيتعمل قبل ما تتظبط:\n- ${mapping.missingAccounts.join("\n- ")}`,
@@ -749,6 +794,14 @@ export async function approvePayrollRun(runId: string, actorId?: string) {
       totalLoanInstallments: run.totalLoanInstallments,
       totalWithheld:
         Number(run.totalPenalties || 0) + Number(run.totalAbsenceDeductions || 0) + Number(run.totalLateDeductions || 0),
+      // The two insurance shares are part of the accrual: the employee's share
+      // reduces what he is owed, the company's share is a cost, and both are a
+      // debt to the insurance authority. Leaving them out here made approve's
+      // entry differ from the one the lock posts, so locking reversed and
+      // re-posted the same accrual with the insurance lines added.
+      totalEmployeeInsurance: Number(run.totalEmployeeInsurance || 0),
+      totalCompanyInsurance: Number(run.totalCompanyInsurance || 0),
+      insuranceAccountId: mapping.accountIds.socialInsurance ?? null,
       label: payrollRunJournalLabel(run.Period?.month ?? 0, run.Period?.year ?? 0, run.scopeKey ?? "MONTHLY"),
     });
 
@@ -1466,6 +1519,18 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
 
   return auditTransaction(
     async (tx) => {
+      // Claim the payout inside the transaction, before anything is posted.
+      // `disbursedAt` was only read above, outside the transaction: two clicks
+      // in the same frame both read null and both paid the whole sheet — two
+      // vouchers, two entries, and the box short by a month of salaries while
+      // the sheet looked paid once.
+      const payoutStamp = new Date();
+      const claimed = await tx.payrollRun.updateMany({
+        where: { id: runId, disbursedAt: null },
+        data: { disbursedAt: payoutStamp, disbursedBy: actorId || null },
+      });
+      if (claimed.count !== 1) throw new Error("تم صرف هذا الكشف مسبقاً");
+
       const journalEntry = await tx.journalEntry.create({
         data: {
           companyId: run.companyId,
@@ -1525,7 +1590,7 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
         where: { id: runId },
         data: {
           totalPaid: amount,
-          disbursedAt: new Date(),
+          disbursedAt: payoutStamp,
           disbursedBy: actorId || null,
           // Salaries leave the treasury, never a bank account.
           disbursementMethod: "CASH",

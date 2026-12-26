@@ -28,6 +28,12 @@ export async function postPayrollRunJournal(
      * own account instead of inflating what the company owes its staff.
      */
     totalWithheld?: number;
+    /** Employee's insurance share: withheld from pay, owed to the authority. */
+    totalEmployeeInsurance?: number;
+    /** Company's insurance share: its own cost, also owed to the authority. */
+    totalCompanyInsurance?: number;
+    /** The social-insurance liability account, resolved by the caller. */
+    insuranceAccountId?: string | null;
     /** What the accountant sees in the journal, e.g. «شهر 12/2026 — شركة ...». */
     label?: string;
   },
@@ -36,9 +42,13 @@ export async function postPayrollRunJournal(
   if (!(gross > 0)) return;
   const recovered = Math.round((Number(run.totalAdvances ?? 0) + Number(run.totalLoanInstallments ?? 0)) * 100) / 100;
   const withheld = Math.round(Number(run.totalWithheld ?? 0) * 100) / 100;
+  const employeeInsurance = Math.round(Number(run.totalEmployeeInsurance ?? 0) * 100) / 100;
+  const companyInsurance = Math.round(Number(run.totalCompanyInsurance ?? 0) * 100) / 100;
+  const insuranceTotal = Math.round((employeeInsurance + companyInsurance) * 100) / 100;
   // Net is what the employee is actually owed: gross less advances and loans
-  // (already paid to them) less what they were penalised or docked.
-  const payable = Math.round((gross - recovered - withheld) * 100) / 100;
+  // (already paid to them) less what they were penalised or docked, less their
+  // own insurance share.
+  const payable = Math.round((gross - recovered - withheld - employeeInsurance) * 100) / 100;
 
   // Resolved by what the account means, not by its number: one company numbers
   // its salaries-payable account 2101, another keeps 2101 for VAT.
@@ -87,6 +97,7 @@ export async function postPayrollRunJournal(
     !liability && "حساب أجور مستحقة",
     recovered > 0 && !advances && "حساب سلف وعهد الموظفين",
     withheld > 0 && !withheldAccount && "حساب جزاءات وخصومات العاملين",
+    insuranceTotal > 0 && !run.insuranceAccountId && "حساب التأمينات الاجتماعية",
   ].filter(Boolean);
   if (missing.length > 0) {
     throw new AccountingError(
@@ -97,10 +108,15 @@ export async function postPayrollRunJournal(
   }
 
   const lines = [
-    { accountId: expense!.id, debit: gross },
-    { accountId: liability!.id, credit: payable > 0 ? payable : gross },
+    // The company's insurance share is its own cost on top of the gross payroll,
+    // and the employee's share comes out of what it owes them, so the two sides
+    // stay equal: gross + company share = payable + recovered + withheld + both
+    // shares.
+    { accountId: expense!.id, debit: Math.round((gross + companyInsurance) * 100) / 100 },
+    { accountId: liability!.id, credit: payable > 0 ? payable : Math.round((gross + companyInsurance - recovered - withheld - insuranceTotal) * 100) / 100 },
     ...(recovered > 0 && advances ? [{ accountId: advances.id, credit: recovered }] : []),
     ...(withheld > 0 && withheldAccount ? [{ accountId: withheldAccount.id, credit: withheld }] : []),
+    ...(insuranceTotal > 0 && run.insuranceAccountId ? [{ accountId: run.insuranceAccountId, credit: insuranceTotal }] : []),
   ];
 
   // A run that is posted twice with the same numbers keeps the entry it already

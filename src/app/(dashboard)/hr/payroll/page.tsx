@@ -88,6 +88,7 @@ import {
 } from "lucide-react";
 import DateField from "@/components/DateField";
 import { useSessionUser } from "@/components/SessionUserProvider";
+import { useSaveOnce } from "@/lib/use-save-once";
 
 // ─────────────────────────────────────────────
 // Shapes returned by the HR APIs this page reads.
@@ -982,6 +983,9 @@ export default function ComprehensivePayrollPage() {
   const [cancelTarget, setCancelTarget] = useState<{ id: string; label: string } | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
+  // One payout per click: the request takes a moment, and a second click
+  // posted a second payout voucher for the same sheet.
+  const disburseSave = useSaveOnce();
 
   const handleCancelRun = async () => {
     if (!cancelTarget) return;
@@ -1012,14 +1016,15 @@ export default function ComprehensivePayrollPage() {
   };
 
   const handleDisburseRun = async (runId: string) => {
-    const ok = await confirmAction({
-      title: t("ui.payTheRunSSalaries"),
-      message:
-        t("ui.theNetSalariesOfThis"),
-    });
-    if (!ok) return;
-
+    if (!disburseSave.begin()) return;
     try {
+      const ok = await confirmAction({
+        title: t("ui.payTheRunSSalaries"),
+        message:
+          t("ui.theNetSalariesOfThis"),
+      });
+      if (!ok) return;
+
       const res = await fetch("/api/hr/payroll", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1033,6 +1038,8 @@ export default function ComprehensivePayrollPage() {
       fetchRuns();
     } catch (err) {
       toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+    } finally {
+      disburseSave.end();
     }
   };
 

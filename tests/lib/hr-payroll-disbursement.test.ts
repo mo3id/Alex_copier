@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => {
   const tx = {
     journalEntry: { create: vi.fn() },
-    payrollRun: { update: vi.fn() },
+    payrollRun: { update: vi.fn(), updateMany: vi.fn(async () => ({ count: 1 })) },
     approvalLog: { create: vi.fn() },
     // The payout voucher is linked back to its run after it posts, so the
     // cancel guard can tell what really left the box.

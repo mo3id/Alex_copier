@@ -156,8 +156,16 @@ export async function updateCompanyHrSettings(
 
 /**
  * Validate that all required accounting accounts are mapped for payroll closing.
+ *
+ * `requireTreasury` is off for the accrual: approving a sheet posts expense and
+ * liability, which never touch a cash box. Demanding the treasury there refused
+ * every approval for a company whose box was not linked yet, so a payroll sat
+ * unposted for ever — the box matters when the money is paid, not when it is owed.
  */
-export async function validatePayrollAccountMapping(companyId: string): Promise<{
+export async function validatePayrollAccountMapping(
+  companyId: string,
+  options: { requireTreasury?: boolean } = {},
+): Promise<{
   isValid: boolean;
   missingAccounts: string[];
   accountIds: {
@@ -175,7 +183,9 @@ export async function validatePayrollAccountMapping(companyId: string): Promise<
 
   if (!settings.payrollExpenseAccountId) missing.push("حساب مصروف الرواتب والأجور (Payroll Expense)");
   if (!settings.salariesPayableAccountId) missing.push("حساب مستحقات العاملين/الرواتب الدائنة (Salaries Payable)");
-  if (!settings.treasuryAccountId) missing.push("حساب الخزينة / البنك (Treasury/Bank)");
+  if (options.requireTreasury !== false && !settings.treasuryAccountId) {
+    missing.push("حساب الخزينة / البنك (Treasury/Bank)");
+  }
   if (!settings.advancesAccountId) missing.push("حساب سلف الموظفين (Advances)");
   if (settings.insuranceEnabled && !settings.socialInsuranceAccountId) {
     missing.push("حساب الهيئة القومية للتأمينات الاجتماعية (Social Insurance Authority)");
