@@ -1895,7 +1895,10 @@ export default function TreasuryPage() {
                           {canAdd && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
                             <RowAction label={t("treasury.reverse")} icon={<RotateCcw className="h-4 w-4" />} onClick={() => handleReverse(tx)} tone="warning" />
                           )}
-                          {canDelete && !tx.isDeleted && !tx.reversedTransactionId && (
+                          {/* A reversal voucher had no action at all: the pair it
+                              belongs to was left in the box with no way to close
+                              it from the screen. Deleting it deletes the pair. */}
+                          {canDelete && !tx.isDeleted && (
                             <RowAction label={t("ui.deleteTheVoucher")} icon={<Trash2 className="h-4 w-4" />} onClick={() => handleDeleteTx(tx)} tone="danger" />
                           )}
                         </div>
