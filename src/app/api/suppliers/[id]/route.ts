@@ -172,6 +172,10 @@ async function PUT__raw(
       "address",
       "taxNumber",
       "companyId",
+      // Restoring an archived supplier is this same edit with isActive true. The
+      // field was read below but never allowed here, so «استرجاع» answered
+      // «الحقل «isActive» غير معروف» and the supplier could not come back.
+      "isActive",
     ]);
     if (unknownField) {
       return NextResponse.json(unknownField, { status: 400 });

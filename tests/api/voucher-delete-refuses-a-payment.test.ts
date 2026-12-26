@@ -95,3 +95,11 @@ describe("a party with payments is not removed before them", () => {
     expect(route.indexOf("CUSTOMER_HAS_PAYMENTS")).toBeLessThan(route.indexOf("await tx.customer.delete("));
   });
 });
+
+describe("an archived supplier can come back", () => {
+  it("the edit route accepts isActive, which the restore button sends", () => {
+    const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/suppliers/[id]/route.ts"), "utf8");
+    const whitelist = route.slice(route.indexOf("rejectUnknownFields(body, ["), route.indexOf("]);", route.indexOf("rejectUnknownFields(body, [")));
+    expect(whitelist).toContain('"isActive"');
+  });
+});
