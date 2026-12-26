@@ -51,10 +51,12 @@ export default function DashboardError({
           {sent ? t("common.reportSent") : t("common.sendReport")}
         </button>
       </div>
-      {(error.digest || info.details) && (
-        <pre dir="ltr" className="mt-2 max-h-32 max-w-lg overflow-auto rounded-lg bg-slate-900 p-3 text-start text-[11px] text-slate-200">
-          {error.digest ? `ERROR ${error.digest}\n` : ""}{info.details || ""}
-        </pre>
+      {/* The raw exception text stays in the console and in the error log. The
+          screen is read by an accountant, not by the framework: a wall of
+          minified React in a <pre> reads as «the system broke» and says nothing
+          they can act on. */}
+      {error.digest && (
+        <p dir="ltr" className="mt-2 text-[11px] text-gray-400">{`ERROR ${error.digest}`}</p>
       )}
     </div>
   );
