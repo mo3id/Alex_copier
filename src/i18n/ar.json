@@ -4547,6 +4547,7 @@
     "itIsStillWaitingForApprovalSoNothingMoved": "المرتجع لسه مستني الموافقة، فمفيش حاجة اترحلت",
     "itsTreasuryVoucherIsReversedWithAmount": "سند الخزنة بتاعه هيتعكس بمبلغ {p1} ج.م",
     "nothingWasCollectedSoNoCashIsReversed": "لسه ما اتحصلش أي مبلغ، فمفيش كاش بيتعكس",
+    "noShippingWasPaidOnThisOrder": "مفيش شحن مدفوع في الطلب ده، فمفيش حاجة هترجع منه",
     "nothingWasPostedYetSoNothingIsReversed": "لسه ما اترحلش عنها أي قيد، فمفيش أي حاجة بتتعكس",
     "theBalanceOfP1IsPutBack": "رصيد {p1} هيرجع زي ما كان",
     "theCustomerBalanceItMovedIsReturned": "رصيد العميل اللي اتحرك هيرجع زي ما كان",

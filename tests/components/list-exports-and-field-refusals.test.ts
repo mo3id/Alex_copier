@@ -92,3 +92,16 @@ describe("the delete dialog says what cash comes back", () => {
     expect(sales).toContain("cashBack > 0.005");
   });
 });
+
+describe("the purchase delete dialog does not repeat itself", () => {
+  it("shipping has its own sentence when nothing was paid for it", () => {
+    const purchases = read("src/app/(dashboard)/purchases/page.tsx");
+    expect(purchases).toContain('t("ui.noShippingWasPaidOnThisOrder")');
+  });
+
+  it("the guide says receiving the order is the purchase invoice", () => {
+    const guides = read("src/lib/guides-content.ts");
+    expect(guides).toContain("الاستلام = الفاتورة");
+    expect(guides).toContain("مفيش شاشة اسمها «فاتورة شراء»");
+  });
+});

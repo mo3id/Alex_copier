@@ -1665,9 +1665,12 @@ export default function PurchasesPage() {
                     ? t("ui.theSupplierPaymentItPaidIsReversed")
                     : t("ui.nothingWasCollectedSoNoCashIsReversed");
                 })(),
+                // Its own sentence: the dialog printed «لسه ما اتحصلش أي مبلغ»
+                // twice, once for the payment and once for the shipping, and two
+                // identical lines read as one fact repeated by mistake.
                 Number(deleteTarget.shippingCost ?? 0) > 0.005
                   ? t("ui.theShippingCostItPaidIsReversed")
-                  : t("ui.nothingWasCollectedSoNoCashIsReversed"),
+                  : t("ui.noShippingWasPaidOnThisOrder"),
                 t("ui.theBalanceOfP1IsPutBack", { p1: deleteTarget.supplier?.name ?? "—" }),
               ]
             : []

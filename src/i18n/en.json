@@ -4547,6 +4547,7 @@
     "itIsStillWaitingForApprovalSoNothingMoved": "The return is still waiting for approval, so nothing was posted",
     "itsTreasuryVoucherIsReversedWithAmount": "Its treasury voucher is reversed for {p1} EGP",
     "nothingWasCollectedSoNoCashIsReversed": "Nothing was collected yet, so no cash is reversed",
+    "noShippingWasPaidOnThisOrder": "No shipping was paid on this order, so nothing comes back from it",
     "nothingWasPostedYetSoNothingIsReversed": "Nothing was posted yet, so nothing is reversed",
     "theBalanceOfP1IsPutBack": "The balance of {p1} is put back as it was",
     "theCustomerBalanceItMovedIsReturned": "The customer balance it moved is put back",
