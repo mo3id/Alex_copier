@@ -2549,11 +2549,17 @@ export default function SalesPage() {
                     p2: formatNumberAr(Number(line.quantity ?? 0)),
                   }),
                 ),
-                Number(deleteTarget.paidAmount ?? 0) > 0.005 && deleteTarget.paymentMethod !== "CASH"
-                  ? t("ui.theTreasuryAmountItPaidIsPutBack", {
-                      p1: formatNumberAr(Number(deleteTarget.paidAmount)),
-                    })
-                  : t("ui.nothingWasCollectedSoNoCashIsReversed"),
+                // A cash invoice is collected the moment it is issued, and its
+                // paidAmount stays zero: the row said «نقدي — مسدد» while this
+                // dialog said nothing was collected. The cash that comes back is
+                // the paid figure, or the whole invoice when it was paid cash.
+                (() => {
+                  const paid = Number(deleteTarget.paidAmount ?? 0);
+                  const cashBack = deleteTarget.paymentMethod === "CASH" ? (paid > 0.005 ? paid : Number(deleteTarget.total ?? 0)) : paid;
+                  return cashBack > 0.005
+                    ? t("ui.theTreasuryAmountItPaidIsPutBack", { p1: formatNumberAr(cashBack) })
+                    : t("ui.nothingWasCollectedSoNoCashIsReversed");
+                })(),
                 t("ui.theBalanceOfP1IsPutBack", { p1: deleteTarget.customer?.name ?? "—" }),
               ]
             : []

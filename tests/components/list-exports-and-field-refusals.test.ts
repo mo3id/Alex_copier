@@ -74,3 +74,21 @@ describe("a picker that could not load its list says so", () => {
     expect(sales).toContain('throw new Error("CUSTOMERS_UNAVAILABLE")');
   });
 });
+
+describe("a cancelled voucher can be closed out from the screen", () => {
+  it("the delete action is not hidden on a reversal voucher", () => {
+    const page = read("src/app/(dashboard)/treasury/page.tsx");
+    const at = page.indexOf("{canDelete && !tx.isDeleted");
+    expect(at).toBeGreaterThan(-1);
+    const block = page.slice(at, at + 400);
+    expect(block).not.toContain("!tx.reversedTransactionId");
+  });
+});
+
+describe("the delete dialog says what cash comes back", () => {
+  it("a cash invoice reverses its own total", () => {
+    const sales = read("src/app/(dashboard)/sales/page.tsx");
+    expect(sales).toContain('deleteTarget.paymentMethod === "CASH"');
+    expect(sales).toContain("cashBack > 0.005");
+  });
+});

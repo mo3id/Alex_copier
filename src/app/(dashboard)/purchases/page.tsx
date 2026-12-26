@@ -1656,9 +1656,15 @@ export default function PurchasesPage() {
                     p2: formatNumberAr(Number(line.quantity ?? 0)),
                   }),
                 ),
-                Number(deleteTarget.paidAmount ?? 0) > 0.005
-                  ? t("ui.theSupplierPaymentItPaidIsReversed")
-                  : t("ui.nothingWasCollectedSoNoCashIsReversed"),
+                // A cash purchase left the box at once even though paidAmount
+                // stays zero: the dialog must say the money comes back.
+                (() => {
+                  const paid = Number(deleteTarget.paidAmount ?? 0);
+                  const cashBack = deleteTarget.paymentMethod === "CASH" ? (paid > 0.005 ? paid : Number(deleteTarget.total ?? 0)) : paid;
+                  return cashBack > 0.005
+                    ? t("ui.theSupplierPaymentItPaidIsReversed")
+                    : t("ui.nothingWasCollectedSoNoCashIsReversed");
+                })(),
                 Number(deleteTarget.shippingCost ?? 0) > 0.005
                   ? t("ui.theShippingCostItPaidIsReversed")
                   : t("ui.nothingWasCollectedSoNoCashIsReversed"),
