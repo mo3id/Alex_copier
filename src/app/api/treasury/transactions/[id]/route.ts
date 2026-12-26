@@ -24,13 +24,35 @@ import {
  * The refusal is the same in the edit and the delete path, and it says where the
  * payment is really undone.
  */
-function voucherCarriesPayment(existing: { customerPaymentId?: string | null; supplierPaymentId?: string | null }) {
-  if (!existing.customerPaymentId && !existing.supplierPaymentId) return null;
-  const party = existing.customerPaymentId ? "عميل" : "مورد";
-  return {
-    error: `السند ده مربوط بدفعة ${party}. احذف الدفعة من كشف حساب ال${party} — الحذف من هناك بيشيل السند والقيد ورصيد ال${party} مع بعض، ولو حذفت السند من هنا لوحده الرصيد هيفضل معلّق بلا حركة.`,
-    code: "VOUCHER_HAS_PAYMENT",
-  };
+async function voucherCarriesPayment(existing: { customerPaymentId?: string | null; supplierPaymentId?: string | null }) {
+  // The link is only a refusal while the payment is really there. A supplier was
+  // deleted with his payment already gone, and the voucher stayed stuck behind a
+  // guard that pointed at a payment nobody could open.
+  if (existing.customerPaymentId) {
+    const payment = await prisma.customerPayment.findUnique({
+      where: { id: existing.customerPaymentId },
+      select: { id: true },
+    });
+    if (payment) {
+      return {
+        error: "السند ده مربوط بدفعة عميل. احذف الدفعة من كشف حساب العميل — الحذف من هناك بيشيل السند والقيد ورصيد العميل مع بعض، ولو حذفت السند من هنا لوحده الرصيد هيفضل معلّق بلا حركة.",
+        code: "VOUCHER_HAS_PAYMENT",
+      };
+    }
+  }
+  if (existing.supplierPaymentId) {
+    const payment = await prisma.supplierPayment.findUnique({
+      where: { id: existing.supplierPaymentId },
+      select: { id: true },
+    });
+    if (payment) {
+      return {
+        error: "السند ده مربوط بدفعة مورد. احذف الدفعة من كشف حساب المورد — الحذف من هناك بيشيل السند والقيد ورصيد المورد مع بعض، ولو حذفت السند من هنا لوحده الرصيد هيفضل معلّق بلا حركة.",
+        code: "VOUCHER_HAS_PAYMENT",
+      };
+    }
+  }
+  return null;
 }
 
 /**
@@ -259,7 +281,7 @@ async function PATCH__raw(
     // customer's balance kept the collection: 400 came off the debt, the
     // voucher went, and the card was left with money no movement explained.
     // The payment owns the voucher, so the payment is where it is undone.
-    const carriesPayment = voucherCarriesPayment(existing);
+    const carriesPayment = await voucherCarriesPayment(existing);
     if (carriesPayment) return NextResponse.json(carriesPayment, { status: 409 });
     if (!canActInTreasuryCompany(actor, existing.companyId)) {
       return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
@@ -320,7 +342,7 @@ async function DELETE__raw(
     // The refusal belongs in the delete path itself: it was written into the
     // edit path only, so the treasury screen deleted a voucher that carried a
     // customer's payment and left the card with money no movement explained.
-    const carriesPayment = voucherCarriesPayment(existing);
+    const carriesPayment = await voucherCarriesPayment(existing);
     if (carriesPayment) return NextResponse.json(carriesPayment, { status: 409 });
     const archivedParty = await voucherPartyArchived(existing);
     if (archivedParty) return NextResponse.json(archivedParty, { status: 409 });

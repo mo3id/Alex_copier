@@ -337,6 +337,26 @@ async function DELETE__raw(
         blocked: machinesCount + requestsCount + contractsCount + salesOrdersCount + settlementsCount + treasuryCount > 0,
       });
     }
+    // A customer with recorded payments is refused, not archived: the payment
+    // owns its receipt, and removing the customer first left the receipt pointing
+    // at a payment nobody could open while the money stayed in the treasury.
+    const [payments, payingCustomer] = await Promise.all([
+      prisma.customerPayment.findMany({ where: { customerId: id }, select: { amount: true } }),
+      prisma.customer.findUnique({ where: { id }, select: { name: true } }),
+    ]);
+    if (payments.length > 0) {
+      const total = Math.round(payments.reduce((sum, payment) => sum + Number(payment.amount ?? 0), 0) * 100) / 100;
+      return NextResponse.json(
+        {
+          error: `العميل «${payingCustomer?.name ?? ""}» عليه ${payments.length} دفعة بإجمالي ${total.toFixed(2)} ج.م. احذف الدفعات الأول من كشف حسابه — حذف العميل قبلها بيسيب سنداتها وقيمها معلّقة في الخزينة.`,
+          code: "CUSTOMER_HAS_PAYMENTS",
+          payments: payments.length,
+          total,
+        },
+        { status: 409 },
+      );
+    }
+
     // A customer that still carries live records is archived, not refused: the
     // row leaves every list and its name is free again, while the history stays
     // readable. Refusing outright left people unable to remove a customer they

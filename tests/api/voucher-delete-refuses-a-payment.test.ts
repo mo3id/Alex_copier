@@ -68,3 +68,30 @@ describe("a voucher whose party is archived is not deleted alone", () => {
     expect(text).toContain("VOUCHER_PARTY_ARCHIVED");
   });
 });
+
+describe("the payment link is only a refusal while the payment exists", () => {
+  it("the guard looks the payment up instead of trusting the id", () => {
+    const text = source();
+    expect(text).toContain("async function voucherCarriesPayment");
+    expect(text).toContain("prisma.customerPayment.findUnique");
+    expect(text).toContain("prisma.supplierPayment.findUnique");
+    expect(handler("DELETE__raw")).toContain("await voucherCarriesPayment(existing)");
+    expect(handler("PATCH__raw")).toContain("await voucherCarriesPayment(existing)");
+  });
+});
+
+describe("a party with payments is not removed before them", () => {
+  it("the supplier delete refuses and says how many payments hold it", () => {
+    const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/suppliers/[id]/route.ts"), "utf8");
+    expect(route).toContain("SUPPLIER_HAS_PAYMENTS");
+    expect(route).toContain("احذف الدفعات الأول من كشف حسابه");
+    expect(route.indexOf("SUPPLIER_HAS_PAYMENTS")).toBeLessThan(route.indexOf("await prisma.supplier.delete("));
+  });
+
+  it("the customer delete refuses the same way", () => {
+    const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/customers/[id]/route.ts"), "utf8");
+    expect(route).toContain("CUSTOMER_HAS_PAYMENTS");
+    expect(route).toContain("احذف الدفعات الأول من كشف حسابه");
+    expect(route.indexOf("CUSTOMER_HAS_PAYMENTS")).toBeLessThan(route.indexOf("await tx.customer.delete("));
+  });
+});

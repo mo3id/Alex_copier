@@ -270,6 +270,27 @@ async function DELETE__raw(
       return NextResponse.json({ error: "هذا المورد يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
 
+    // A supplier with recorded payments is refused, not archived. The payment
+    // owns its voucher: removing the supplier first left the voucher pointing at
+    // a payment nobody could open, with the cash still out of the treasury and
+    // no screen that could put it back.
+    const payments = await prisma.supplierPayment.findMany({
+      where: { supplierId: id },
+      select: { amount: true },
+    });
+    if (payments.length > 0) {
+      const total = Math.round(payments.reduce((sum, payment) => sum + Number(payment.amount ?? 0), 0) * 100) / 100;
+      return NextResponse.json(
+        {
+          error: `المورد «${existing.name}» عليه ${payments.length} دفعة بإجمالي ${total.toFixed(2)} ج.م. احذف الدفعات الأول من كشف حسابه — حذف المورد قبلها بيسيب سنداتها وقيمها معلّقة في الخزينة.`,
+          code: "SUPPLIER_HAS_PAYMENTS",
+          payments: payments.length,
+          total,
+        },
+        { status: 409 },
+      );
+    }
+
     // Only references that still carry an effect block a hard delete. A fully
     // reversed voucher pair nets to zero, so it must not keep the supplier
     // alive: that used to make a supplier undeletable forever.
