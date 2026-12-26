@@ -122,6 +122,34 @@ describe("manual attendance Cairo-day and workedMinutes (Task 3)", () => {
     expect(mocks.attendanceUpsert.mock.calls[1][0].create.workedMinutes).toBe(0);
   });
 
+  it("records no hours for an «غائب» day even when the form still sent 09:00–17:00", async () => {
+    // D54: the manual form kept its default times when the status became
+    // «غائب», so the row printed as absent and 8.0 hours on the same line.
+    const res = await POST(new Request("http://localhost/api/hr/attendance", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        employeeId: "e1",
+        date: "2026-12-04",
+        notes: "غياب بدون إشعار",
+        status: "ABSENT",
+        firstIn: "2026-12-04T09:00",
+        lastOut: "2026-12-04T17:00",
+      }),
+    }));
+    expect(res.status).toBe(201);
+    const call = mocks.attendanceUpsert.mock.calls[0][0];
+    expect(call.create.status).toBe("ABSENT");
+    expect(call.create.firstIn).toBeNull();
+    expect(call.create.lastOut).toBeNull();
+    expect(call.create.workedMinutes).toBe(0);
+    expect(call.create.lateMinutes).toBe(0);
+    // An existing row that carried hours is cleared, not left behind.
+    expect(call.update.firstIn).toBeNull();
+    expect(call.update.lastOut).toBeNull();
+    expect(call.update.workedMinutes).toBe(0);
+  });
+
   it("rejects check-out before check-in with OUT_BEFORE_IN", async () => {
     const res = await POST(new Request("http://localhost/api/hr/attendance", {
       method: "POST",

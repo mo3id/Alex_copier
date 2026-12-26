@@ -496,6 +496,7 @@ export default function AttendancePage() {
                 <input id="labelInTime"
                   type="time"
                   value={formData.inTime}
+                  disabled={formData.status === "ABSENT"}
                   onChange={(e) => setFormData({ ...formData, inTime: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 />
@@ -506,6 +507,7 @@ export default function AttendancePage() {
                 <input id="labelOutTime"
                   type="time"
                   value={formData.outTime}
+                  disabled={formData.status === "ABSENT"}
                   onChange={(e) => setFormData({ ...formData, outTime: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 />
@@ -516,7 +518,16 @@ export default function AttendancePage() {
               <label htmlFor="labelStatus" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.attendance.labelStatus")}</label>
               <select id="labelStatus"
                 value={formData.status}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                onChange={(e) => {
+                  const nextStatus = e.target.value;
+                  // «غائب» keeps no hours: the default 09:00–17:00 would have
+                  // printed as absent and 8.0 hours on the same row (D54).
+                  setFormData({
+                    ...formData,
+                    status: nextStatus,
+                    ...(nextStatus === "ABSENT" ? { inTime: "", outTime: "" } : {}),
+                  });
+                }}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
               >
                 <option value="PRESENT">{t("hr.attendance.statusPresent")}</option>

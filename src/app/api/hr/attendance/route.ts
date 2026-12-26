@@ -137,15 +137,25 @@ async function POST__raw(request: Request) {
 
     const date = dayKey(dateStr);
     if (!date) return NextResponse.json({ error: "تاريخ غير صالح", code: "INVALID_DATE" }, { status: 400 });
-    const inAt = parseAttendanceInstant(firstIn);
-    const outAt = parseAttendanceInstant(lastOut);
+
+    // A day the employee did not work carries no hours. Marking a day «غائب»
+    // used to keep the form's 09:00–17:00, so the row read as absent and
+    // «8.0 ساعة» in the same line and every report that added the hours up
+    // counted work that never happened (D54).
+    const nonWorkingStatus = ["ABSENT", "HOLIDAY", "REST_DAY"].includes(String(status ?? ""));
+    const inAt = nonWorkingStatus ? null : parseAttendanceInstant(firstIn);
+    const outAt = nonWorkingStatus ? null : parseAttendanceInstant(lastOut);
     if ((inAt && Number.isNaN(inAt.getTime())) || (outAt && Number.isNaN(outAt.getTime()))) {
       return NextResponse.json({ error: "وقت الحضور أو الانصراف غير صالح", code: "INVALID_TIME" }, { status: 400 });
     }
     if (inAt && outAt && outAt.getTime() < inAt.getTime()) {
       return NextResponse.json({ error: "وقت الانصراف قبل وقت الحضور", code: "OUT_BEFORE_IN" }, { status: 400 });
     }
-    const workedMinutes = inAt && outAt ? Math.floor((outAt.getTime() - inAt.getTime()) / 60000) : undefined;
+    const workedMinutes = nonWorkingStatus
+      ? 0
+      : inAt && outAt
+        ? Math.floor((outAt.getTime() - inAt.getTime()) / 60000)
+        : undefined;
 
     // Late minutes come from the employee's shift, which is the only rule the
     // system holds. An employee with no shift gets none, and the column stays
@@ -154,13 +164,14 @@ async function POST__raw(request: Request) {
       where: { id: employeeId },
       select: { Shift: { select: { startTime: true, gracePeriod: true } } },
     });
-    const lateMinutes = lateMinutesFor(inAt, shiftRow?.Shift ?? null);
+    const lateMinutes = nonWorkingStatus ? 0 : lateMinutesFor(inAt, shiftRow?.Shift ?? null);
 
     const record = await prisma.dailyAttendanceRecord.upsert({
       where: { employeeId_date: { employeeId, date } },
       update: {
-        firstIn: inAt ?? undefined,
-        lastOut: outAt ?? undefined,
+        // A non-working day clears whatever times the row carried before.
+        firstIn: nonWorkingStatus ? null : (inAt ?? undefined),
+        lastOut: nonWorkingStatus ? null : (outAt ?? undefined),
         ...(workedMinutes !== undefined ? { workedMinutes } : {}),
         ...(lateMinutes !== null ? { lateMinutes } : {}),
         status: status || (lateMinutes && lateMinutes > 0 ? "LATE" : "PRESENT"),
