@@ -15,7 +15,10 @@ const source = fs.readFileSync(
 describe("the payroll status column", () => {
   it("prints the status once per row", () => {
     const occurrences = source.match(/payrollStatusLabel\(t, effectivePayrollStatus\(r\)\)/g) ?? [];
-    expect(occurrences).toHaveLength(1);
+    // Two places, and no more: the badge in the status cell, and the same label
+    // in the rows the table exports and prints. A third would be the second
+    // badge this test exists to prevent.
+    expect(occurrences).toHaveLength(2);
   });
 
   it("says a posted run is locked and posted in the same badge", () => {

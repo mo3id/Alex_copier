@@ -46,6 +46,9 @@ const {
     settlement: { count: vi.fn() },
     investor: { count: vi.fn() },
     customer: { findUnique: vi.fn(), count: vi.fn(), update: vi.fn() },
+    // The delete path asks whether any payment still points at this customer
+    // before it unlinks the vouchers.
+    customerPayment: { findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
     serviceRequest: { count: vi.fn() },
   };
   return {

@@ -58,9 +58,11 @@ describe("loadStockWithoutValue", () => {
   });
 
   it("clears the item once its opening entry is posted", async () => {
-    mocks.prisma.journalEntry.findMany.mockImplementation(async (args: { where: { referenceType: string } }) =>
-      args.where.referenceType === "PRODUCT_OPENING_STOCK" ? [{ referenceId: "prod-cartridge" }] : [],
-    );
+    // The loader asks for every opening and purchase entry in one query and
+    // reads each row's own referenceType, so the mock answers rows, not a filter.
+    mocks.prisma.journalEntry.findMany.mockResolvedValue([
+      { referenceType: "PRODUCT_OPENING_STOCK", referenceId: "prod-cartridge" },
+    ]);
 
     expect(await loadStockWithoutValue("c1")).toEqual([]);
   });
@@ -89,9 +91,9 @@ describe("loadStockWithoutValue", () => {
     mocks.prisma.stockMovement.findMany.mockResolvedValue([
       { productId: "prod-cartridge", movementType: "PURCHASE_IN", purchaseOrderId: "po1", referenceId: "po1" },
     ]);
-    mocks.prisma.journalEntry.findMany.mockImplementation(async (args: { where: { referenceType: string } }) =>
-      args.where.referenceType === "PurchaseOrder" ? [{ referenceId: "po1" }] : [],
-    );
+    mocks.prisma.journalEntry.findMany.mockResolvedValue([
+      { referenceType: "PurchaseOrder", referenceId: "po1" },
+    ]);
 
     expect(await loadStockWithoutValue("c1")).toEqual([]);
   });
