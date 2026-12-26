@@ -276,27 +276,42 @@ export default function ServiceRequestsPage() {
 
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [resolutionNote, setResolutionNote] = useState("");
+  // A resolve the server refused has to say so inside the dialog: the request
+  // stayed «جديد» and the button looked broken (D55). A request with no engineer
+  // also gets the engineer picker here, because the server will not resolve one
+  // before it is assigned.
+  const [resolveError, setResolveError] = useState("");
+  const [resolveEngineerId, setResolveEngineerId] = useState("");
   const [ratingId, setRatingId] = useState<string | null>(null);
   const [ratingValue, setRatingValue] = useState(0);
   const [ratingNote, setRatingNote] = useState("");
 
-  const handleStatus = async (id: string, status: string, note?: string) => {
+  const handleStatus = async (id: string, status: string, note?: string, engineerId?: string) => {
     if (status === "RESOLVED" && note === undefined) {
       setResolutionNote("");
+      setResolveError("");
+      setResolveEngineerId("");
       setResolvingId(id);
       return;
     }
     const res = await fetch(`/api/service-requests/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(status === "RESOLVED" ? { status, resolutionNote: note } : { status }),
+      body: JSON.stringify(
+        status === "RESOLVED"
+          ? { status, resolutionNote: note, ...(engineerId ? { engineerId } : {}) }
+          : { status },
+      ),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => null);
-      toastError(apiErrorMessage(data, t));
+      const message = apiErrorMessage(data, t);
+      if (status === "RESOLVED") setResolveError(message);
+      toastError(message);
       return;
     }
     setResolvingId(null);
+    setResolveError("");
     refresh();
     notifyDataChanged(["service-requests", "machines", "notifications"]);
   };
@@ -802,9 +817,31 @@ export default function ServiceRequestsPage() {
           </div>
         )}
       </FormModal>
-      <FormModal open={Boolean(resolvingId)} onClose={() => setResolvingId(null)} title={t("ui.confirmResolvingTheRequest")}>
+      <FormModal
+        open={Boolean(resolvingId)}
+        onClose={() => { setResolvingId(null); setResolveError(""); }}
+        title={t("ui.confirmResolvingTheRequest")}
+      >
         <div className="space-y-3">
           <p className="text-sm text-slate-600">{t("ui.theRequestWillMoveTo")}</p>
+          {(() => {
+            const target = requests.find((request) => request.id === resolvingId);
+            if (!target || target.engineerId) return null;
+            return (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+                <p className="font-semibold">الطلب ده مش مسند لمهندس، ومش هينفع يتحول لـ«تم الحل» قبل الإسناد.</p>
+                <div className="mt-2">
+                  <SearchableSelect
+                    value={resolveEngineerId}
+                    onChange={setResolveEngineerId}
+                    options={engineers.map((eng) => ({ value: eng.id, label: eng.name }))}
+                    placeholder={t("serviceRequests.selectEngineer")}
+                    className="w-full"
+                  />
+                </div>
+              </div>
+            );
+          })()}
           <textarea
             value={resolutionNote}
             onChange={(e) => setResolutionNote(e.target.value)}
@@ -812,12 +849,18 @@ export default function ServiceRequestsPage() {
             placeholder={t("ui.exampleTheFuserUnitWas")}
             className={inputClass}
           />
+          {resolveError && (
+            <div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-rose-900">
+              <p className="font-semibold">الطلب ما اتحولش لـ«تم الحل»</p>
+              <p className="mt-1 whitespace-pre-line">{resolveError}</p>
+            </div>
+          )}
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setResolvingId(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">{t("common.cancel")}</button>
+            <button type="button" onClick={() => { setResolvingId(null); setResolveError(""); }} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">{t("common.cancel")}</button>
             <button
               type="button"
               disabled={!resolutionNote.trim()}
-              onClick={() => resolvingId && handleStatus(resolvingId, "RESOLVED", resolutionNote.trim())}
+              onClick={() => resolvingId && handleStatus(resolvingId, "RESOLVED", resolutionNote.trim(), resolveEngineerId || undefined)}
               className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
               {t("ui.resolved_2")}
