@@ -345,6 +345,11 @@ export default function SalesPage() {
   const [itemRows, setItemRows] = useState<ItemRow[]>([makeSalesItemRow("newCustomer")]);
   /** The stores the invoice can ship from, for the chosen company. */
   const [warehouses, setWarehouses] = useState<{ id: string; name: string; companyId: string; isMain: boolean }[]>([]);
+  // The internal sale ships between two companies, and the page's own warehouse
+  // list is scoped to the company the user works in. Choosing another company
+  // there left the «من» picker with the main-warehouse placeholder only, so the
+  // stock sitting in a branch store could not be sold (D57).
+  const [interWarehouses, setInterWarehouses] = useState<{ id: string; name: string; companyId: string; isMain: boolean }[]>([]);
   /** Quantity on hand per warehouse per product, so the line can show its own store's figure. */
   const [stockByWarehouse, setStockByWarehouse] = useState<Record<string, Record<string, number>>>({});
   const [qtyErrors, setQtyErrors] = useState<Record<number, string>>({});
@@ -1507,6 +1512,33 @@ export default function SalesPage() {
     }));
   };
 
+  // The stores each named company can move stock through. Read per company,
+  // because a group-level user can sell out of a company the page itself does
+  // not belong to.
+  useEffect(() => {
+    const ids = [interForm.fromCompanyId, interForm.toCompanyId].filter(Boolean);
+    if (ids.length === 0) {
+      setInterWarehouses([]);
+      return;
+    }
+    let cancelled = false;
+    Promise.all(
+      ids.map((companyId) =>
+        fetch(`/api/warehouses?companyId=${encodeURIComponent(companyId)}`, { cache: "no-store" })
+          .then((res) => (res.ok ? res.json() : []))
+          .catch(() => []),
+      ),
+    ).then((lists) => {
+      if (cancelled) return;
+      const merged = lists.flatMap((list) => (Array.isArray(list) ? list : []));
+      const unique = new Map(merged.map((warehouse: { id: string }) => [warehouse.id, warehouse]));
+      setInterWarehouses(Array.from(unique.values()) as { id: string; name: string; companyId: string; isMain: boolean }[]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [interForm.fromCompanyId, interForm.toCompanyId]);
+
   const handleInterToCompanyChange = (toCompanyId: string) => {
     setInterForm((prev) => ({ ...prev, toCompanyId, toTreasuryId: "" }));
     const targetTier = COMPANY_ORDER_TIERS[toCompanyId] || "sectori";
@@ -2275,7 +2307,7 @@ export default function SalesPage() {
                 className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="">{t("ui.theMainWarehouse")}</option>
-                {warehouses.filter((w) => interForm.fromCompanyId && w.companyId === interForm.fromCompanyId).map((w) => (
+                {interWarehouses.filter((w) => interForm.fromCompanyId && w.companyId === interForm.fromCompanyId).map((w) => (
                   <option key={w.id} value={w.id}>{w.name}{w.isMain ? ` · ${t("ui.main")}` : ""}</option>
                 ))}
               </select>
@@ -2291,7 +2323,7 @@ export default function SalesPage() {
                 className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="">{t("ui.theMainWarehouse")}</option>
-                {warehouses.filter((w) => interForm.toCompanyId && w.companyId === interForm.toCompanyId).map((w) => (
+                {interWarehouses.filter((w) => interForm.toCompanyId && w.companyId === interForm.toCompanyId).map((w) => (
                   <option key={w.id} value={w.id}>{w.name}{w.isMain ? ` · ${t("ui.main")}` : ""}</option>
                 ))}
               </select>
@@ -2414,8 +2446,18 @@ export default function SalesPage() {
             <div className="space-y-3">
               {interRows.map((row, index) => {
                 const selectedProduct = products.find((p) => p.id === row.productId);
-                const availableQty = row.productId ? (inventoryByProductPerCompany[interForm.fromCompanyId]?.[row.productId] ?? 0) : 0;
-                const totalAllWarehouses = row.productId ? (totalStockByProduct[row.productId] ?? 0) : 0;
+                // The figure belongs to the store the goods leave, not to the
+                // whole company: it read 7 while the main warehouse held 1 and
+                // the other 6 sat in a branch (D56).
+                const interFromWarehouseId =
+                  interForm.fromWarehouseId ||
+                  interWarehouses.find((w) => w.companyId === interForm.fromCompanyId && w.isMain)?.id ||
+                  warehouses.find((w) => w.companyId === interForm.fromCompanyId && w.isMain)?.id ||
+                  "";
+                const interCompanyStock = inventoryByProductPerCompany[interForm.fromCompanyId]?.[row.productId] ?? 0;
+                const interWarehouseStock = interFromWarehouseId ? stockByWarehouse[interFromWarehouseId]?.[row.productId] : undefined;
+                const availableQty = row.productId ? (interWarehouseStock ?? interCompanyStock) : 0;
+                const totalAllWarehouses = interCompanyStock;
                 const targetTier = COMPANY_ORDER_TIERS[interForm.toCompanyId] || "sectori";
                 const tierPrice = selectedProduct && interForm.toCompanyId ? getProductTierPrice(selectedProduct, targetTier) : null;
                 const hasMissingTierPrice = tierPrice !== null && tierPrice <= 0;
@@ -2486,7 +2528,10 @@ export default function SalesPage() {
                       />
                       {selectedProduct && (
                         <div className="mt-1 text-[11px] text-slate-500">
-                          {t("ui.availableInTheChosenCompany")} <span className={`font-semibold ${!interForm.fromCompanyId ? "text-amber-600" : availableQty > 0 ? "text-emerald-700" : "text-rose-600"}`}>{!interForm.fromCompanyId ? t("ui.chooseTheCompanyFirst") : availableQty}</span>
+                          {interFromWarehouseId || interWarehouses.some((w) => w.companyId === interForm.fromCompanyId)
+                            ? t("ui.availableInThisWarehouse")
+                            : t("ui.availableInTheChosenCompany")}{" "}
+                          <span className={`font-semibold ${!interForm.fromCompanyId ? "text-amber-600" : availableQty > 0 ? "text-emerald-700" : "text-rose-600"}`}>{!interForm.fromCompanyId ? t("ui.chooseTheCompanyFirst") : availableQty}</span>
                           {interForm.fromCompanyId && totalAllWarehouses !== availableQty && (
                             <span className="ms-1 text-slate-400">{t("ui.ofP1AcrossAllWarehouses", { p1: totalAllWarehouses })}</span>
                           )}
