@@ -983,33 +983,51 @@ export default function ComprehensivePayrollPage() {
   const [cancelTarget, setCancelTarget] = useState<{ id: string; label: string } | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
+  // The refusal has to be readable inside the dialog. It used to go to a toast
+  // only, and a toast under the open dialog is a message nobody sees: cancelling
+  // a paid sheet looked like a button that does nothing (D53).
+  const [cancelError, setCancelError] = useState("");
+  const [cancelErrorCode, setCancelErrorCode] = useState("");
   // One payout per click: the request takes a moment, and a second click
   // posted a second payout voucher for the same sheet.
   const disburseSave = useSaveOnce();
 
-  const handleCancelRun = async () => {
+  const handleCancelRun = async (reversePayout = false) => {
     if (!cancelTarget) return;
     if (cancelReason.trim().length < 3) {
       toastError(t("ui.enterTheReasonForCancelling"));
       return;
     }
     setCancelBusy(true);
+    setCancelError("");
+    setCancelErrorCode("");
     try {
       const res = await fetch(`/api/hr/payroll/${cancelTarget.id}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: cancelReason.trim() }),
+        body: JSON.stringify({ reason: cancelReason.trim(), reversePayout }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toastError(data.error || t("ui.failedToCancelTheRun"));
+        const message = String(data.error || t("ui.failedToCancelTheRun"));
+        setCancelError(message);
+        setCancelErrorCode(String(data.code || ""));
+        toastError(message);
         return;
       }
       toastSuccess(t("ui.theRunWasCancelledAnd"));
       setCancelTarget(null);
       setCancelReason("");
+      setCancelError("");
+      setCancelErrorCode("");
       await fetchRuns();
       notifyDataChanged(["hr", "treasury"]);
+    } catch (err) {
+      // A request that never landed used to leave the dialog open with no word
+      // at all: the button looked broken (D53).
+      const message = errorMessage(err, t("ui.failedToCancelTheRun"));
+      setCancelError(message);
+      toastError(message);
     } finally {
       setCancelBusy(false);
     }
@@ -1721,6 +1739,8 @@ export default function ComprehensivePayrollPage() {
                   onClick={() => {
                     setCancelTarget({ id: deleteBlocked.runId, label: deleteBlocked.label });
                     setCancelReason("");
+                    setCancelError("");
+                    setCancelErrorCode("");
                     setDeleteBlocked(null);
                   }}
                   className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
@@ -1935,6 +1955,8 @@ export default function ComprehensivePayrollPage() {
                                   const period = r.Period ? t("ui.monthP1P2", { p1: r.Period.month, p2: r.Period.year }) : "";
                                   setCancelTarget({ id: r.id, label: t("ui.runP1", { p1: period }).trim() });
                                   setCancelReason("");
+                                  setCancelError("");
+                                  setCancelErrorCode("");
                                 }}
                                 className="px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100"
                                 title={t("ui.returnsTheRunToDraft")}
@@ -4103,7 +4125,7 @@ export default function ComprehensivePayrollPage() {
 
       <FormModal
         open={Boolean(cancelTarget)}
-        onClose={() => { if (!cancelBusy) { setCancelTarget(null); setCancelReason(""); } }}
+        onClose={() => { if (!cancelBusy) { setCancelTarget(null); setCancelReason(""); setCancelError(""); setCancelErrorCode(""); } }}
         title={t("ui.cancelP1", { p1: cancelTarget?.label ?? t("ui.thePayrollRun") })}
       >
         <div className="space-y-4 text-sm">
@@ -4126,8 +4148,24 @@ export default function ComprehensivePayrollPage() {
               placeholder={t("ui.exampleItWasCalculatedFor")}
             />
           </div>
+          {cancelError && (
+            <div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-rose-900">
+              <p className="font-semibold">مش هينفع يتلغى دلوقتي</p>
+              <p className="mt-1 whitespace-pre-line">{cancelError}</p>
+              {cancelErrorCode === "PAYROLL_ALREADY_PAID" && (
+                <button
+                  type="button"
+                  onClick={() => void handleCancelRun(true)}
+                  disabled={cancelBusy}
+                  className="mt-2 rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-60"
+                >
+                  اعكس صرف الكشف وكمّل الإلغاء
+                </button>
+              )}
+            </div>
+          )}
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => { setCancelTarget(null); setCancelReason(""); }} disabled={cancelBusy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">
+            <button type="button" onClick={() => { setCancelTarget(null); setCancelReason(""); setCancelError(""); setCancelErrorCode(""); }} disabled={cancelBusy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">
               {t("ui.back")}
             </button>
             <button type="button" onClick={() => void handleCancelRun()} disabled={cancelBusy} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60">

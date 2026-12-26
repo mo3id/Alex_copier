@@ -192,7 +192,11 @@ async function DELETE__raw(
           { status: 409 },
         );
       }
-      const cancelled = await cancelPayrollRun(id, actor.id, reason);
+      const cancelled = await cancelPayrollRun(id, actor.id, reason, {
+        // The screen asks for this explicitly when the sheet was already paid:
+        // the payout voucher is reversed and the cash returns before the cancel.
+        reversePayout: body?.reversePayout === true,
+      });
       return NextResponse.json({ ok: true, cancelled: true, run: cancelled });
     }
 

@@ -16,7 +16,7 @@ import { ensureStandardAccounts } from "@/lib/chart-of-accounts";
 import { closeOutJournalEntries } from "@/lib/journal-reversal";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction, auditEntryDeletion } from "@/lib/audit";
-import { postTreasuryTransaction, requireCompanyTreasury } from "@/lib/treasury";
+import { postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction } from "@/lib/treasury";
 import { getCompanyHrSettings, validatePayrollAccountMapping, DEFAULT_TAX_BRACKETS } from "./hr-settings-service";
 import { PayrollItemFlag } from "@/generated/prisma/client";
 import { canLockPayrollRun } from "@/lib/payroll-status";
@@ -1235,7 +1235,12 @@ export interface DisbursePayrollOptions {
  * The run itself is kept, as a draft, with an approval-log row carrying the
  * reason — a payroll run is never erased.
  */
-export async function cancelPayrollRun(runId: string, actorId: string, reason: string) {
+export async function cancelPayrollRun(
+  runId: string,
+  actorId: string,
+  reason: string,
+  options: { reversePayout?: boolean } = {},
+) {
   const trimmedReason = (reason || "").trim();
   if (trimmedReason.length < 3) {
     throw new PayrollRefusal("سبب إلغاء كشف الرواتب مطلوب", "CANCEL_REASON_REQUIRED", 400);
@@ -1292,7 +1297,11 @@ export async function cancelPayrollRun(runId: string, actorId: string, reason: s
       },
     });
   }
-  if (netOut > 0) {
+  // The accountant can ask for the payout to be undone as part of the cancel:
+  // the voucher is reversed with the reason, the cash goes back into the box,
+  // and only then is the sheet cancelled. Without that request the refusal
+  // stands — cancelling must never quietly put cash back on its own.
+  if (netOut > 0 && !options.reversePayout) {
     const partial = returned > 0;
     throw new PayrollRefusal(
       partial
@@ -1307,6 +1316,26 @@ export async function cancelPayrollRun(runId: string, actorId: string, reason: s
   const nextYear = run.Period.month === 12 ? run.Period.year + 1 : run.Period.year;
 
   return auditTransaction(async (tx) => {
+    // 0. The payout the sheet already made. Each live payout voucher is reversed
+    // with the cancel reason before anything else moves, so the cash is back in
+    // the box and the ledger carries one voucher explaining why. Only reached
+    // when the caller asked for it; the guard above refuses otherwise.
+    if (netOut > 0) {
+      for (const voucher of payoutVouchers) {
+        const alreadyReversed = await tx.treasuryTransaction.findFirst({
+          where: { reversedTransactionId: voucher.id, isDeleted: false },
+          select: { id: true },
+        });
+        if (alreadyReversed) continue;
+        await reverseTreasuryTransaction(
+          tx,
+          voucher.id,
+          actorId,
+          `عكس صرف كشف رواتب ملغي — ${trimmedReason}`,
+        );
+      }
+    }
+
     // 1. The two journal entries this run posted. Cancelling reverses them with
     // a reasoned entry instead of deleting: the ledger keeps the accrual and the
     // payout it once claimed, next to the entry that cancelled them.

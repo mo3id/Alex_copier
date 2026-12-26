@@ -1969,7 +1969,7 @@ async function softDeleteSingleTreasuryTransaction(
   // voucher is never removed from under it.
   if ((original as { payrollRunId?: string | null }).payrollRunId) {
     throw new TreasuryError(
-      `السند ${original.voucherNumber} هو سند صرف كشف رواتب. مش بيتحذف — الغِ الكشف من شاشة الرواتب (أو اعمل سند عكسي) عشان الصرف يترجع بالطريقة الصح.`,
+      `السند ${original.voucherNumber} هو سند صرف كشف رواتب. مش بيتحذف — استخدم «عكس السند» هنا عشان النقد يرجع، وبعدها الغِ الكشف من شاشة الرواتب.`,
       "PAYROLL_PAYOUT_VOUCHER",
       409,
     );
