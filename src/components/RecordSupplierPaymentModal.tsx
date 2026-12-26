@@ -133,15 +133,18 @@ export default function RecordSupplierPaymentModal({
     return () => clearTimeout(timer);
   }, [open, effectiveCompanyId, treasuries, treasuryId]);
 
+  /** One save at a time, synchronously. */
+  // Every hook has to run before the early return below: a hook after a
+  // conditional return changes the hook order the moment the modal closes, and
+  // React answers with error #310 and a broken screen.
+  const saveLock = useSaveOnce();
+
   if (!open || !supplier) return null;
 
   const currentBalance = supplier.balance ?? 0;
   const numAmount = parseFloat(amount || "0");
   const balanceBeforeThisPayment = currentBalance + (payment ? Number(payment.amount) || 0 : 0);
   const newBalance = balanceBeforeThisPayment - (isNaN(numAmount) ? 0 : numAmount);
-
-  /** One save at a time, synchronously. */
-  const saveLock = useSaveOnce();
 
   const handleSubmit = async (e: React.FormEvent) => {
     if (e?.defaultPrevented) return;
