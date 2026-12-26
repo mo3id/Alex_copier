@@ -52,3 +52,16 @@ describe("the guide says what editing a voucher does to the journal", () => {
     expect(guides).toContain("عدد القيود مش مقياس");
   });
 });
+
+describe("the transfer form sends one request per click", () => {
+  it("takes the save lock before it posts", () => {
+    const page = read("src/app/(dashboard)/treasury/page.tsx");
+    const lock = page.indexOf("const transferSave = useSaveOnce();");
+    const handler = page.indexOf("const handleTransferSubmit");
+    expect(lock).toBeGreaterThan(-1);
+    expect(handler).toBeGreaterThan(lock);
+    const body = page.slice(handler, handler + 1400);
+    expect(body).toContain("if (!transferSave.begin()) return;");
+    expect(body.indexOf("if (!transferSave.begin()) return;")).toBeLessThan(body.indexOf('fetch("/api/treasury/transactions"'));
+  });
+});

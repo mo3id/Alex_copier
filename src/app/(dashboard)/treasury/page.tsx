@@ -21,6 +21,7 @@ import SelectWithAdd from "@/components/SelectWithAdd";
 import SearchableSelect from "@/components/SearchableSelect";
 import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
 import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
+import { useSaveOnce } from "@/lib/use-save-once";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { treasuryKpiText } from "@/lib/treasury-kpi";
@@ -319,6 +320,8 @@ export default function TreasuryPage() {
   const [transferModal, setTransferModal] = useState(false);
   const [addTreasuryModal, setAddTreasuryModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  /** One transfer at a time, synchronously: a second click sends nothing. */
+  const transferSave = useSaveOnce();
   const [errorMsg, setErrorMsg] = useState("");
 
   // Voucher form state
@@ -935,6 +938,10 @@ export default function TreasuryPage() {
   const handleTransferSubmit = async (e: React.FormEvent) => {
     if (e?.defaultPrevented) return;
     e.preventDefault();
+    // One click, one transfer. Without this, a double click sent two requests:
+    // the first moved the money and the second came back refused, which the
+    // screen showed as «تعذر تنفيذ التحويل» — as if nothing had happened.
+    if (!transferSave.begin()) return;
     setErrorMsg("");
     setSubmitting(true);
     try {
@@ -989,6 +996,7 @@ export default function TreasuryPage() {
     } catch {
       setErrorMsg(t("ui.anErrorOccurredWhileContacting"));
     } finally {
+      transferSave.end();
       setSubmitting(false);
     }
   };
