@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import {
   recomputeTreasuryBalanceAfter,
   reverseTreasuryTransaction,
+  softDeleteTreasuryTransaction,
   TreasuryError,
   writeTreasuryAudit,
   type PrismaTx,
@@ -9,7 +10,7 @@ import {
 } from "@/lib/treasury";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auditTransaction } from "@/lib/audit";
+import { auditTransaction, recordAudit } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import {
   applyCustomerPaymentDelta,
@@ -380,26 +381,25 @@ async function DELETE__raw(
     // posted one, the voucher is reversed instead of the record being deleted
     // on its own, so the cash and the debt always come back together.
     const voucher = await prisma.treasuryTransaction.findFirst({
-      where: { customerPaymentId: paymentId, status: "POSTED", reversedTransactionId: null },
+      where: { customerPaymentId: paymentId, isDeleted: false },
       select: { id: true, companyId: true },
     });
     if (voucher) {
       await auditTransaction(async (tx) => {
-        const reversal = await reverseTreasuryTransaction(tx, voucher.id, actor.id, reason);
-        // The reason lands in the audit trail next to the voucher it cancelled,
-        // so the money movement and the "why" are read in the same place.
-        await writeTreasuryAudit(tx, {
-          transactionId: voucher.id,
-          companyId: voucherEffectCompanyId(voucher),
-          action: "REVERSE",
-          actorId: actor.id,
-          reason,
-          oldValues: { status: "POSTED", customerPaymentId: paymentId, amount },
-          newValues: {
-            deletedPayment: true,
-            reversalVoucherNumber: (reversal as { voucherNumber?: string } | undefined)?.voucherNumber ?? null,
-          },
+        // The receipt and its reversal leave the treasury with the payment
+        // (Momen, 26/12). Reversing and keeping both left a deleted payment as a
+        // pair of vouchers in the box that nobody could read as «gone»; deleting
+        // the voucher restores the cash, closes its journal entry out, and
+        // removes the payment row with its debt and ledger in the same step.
+        await recordAudit(tx, {
+          entity: "CustomerPayment",
+          entityId: paymentId,
+          action: "DELETE",
+          companyId: payment.companyId ?? null,
+          before: payment,
+          after: { reason, deletedWithVoucher: voucher.id },
         });
+        await softDeleteTreasuryTransaction(tx, voucher.id, actor.id, `حذف دفعة عميل — ${reason}`);
         await tx.approvalLog.create({
           data: {
             userId: actor.id,
@@ -425,6 +425,14 @@ async function DELETE__raw(
     }
 
     await auditTransaction(async (tx) => {
+      await recordAudit(tx, {
+        entity: "CustomerPayment",
+        entityId: paymentId,
+        action: "DELETE",
+        companyId: payment.companyId ?? null,
+        before: payment,
+        after: { reason, deletedWithVoucher: null },
+      });
       await tx.customerPayment.delete({ where: { id: paymentId } });
 
       await tx.approvalLog.create({

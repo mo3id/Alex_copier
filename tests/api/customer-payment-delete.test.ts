@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => {
     requireAction: vi.fn(),
     requireAuth: vi.fn(),
     reverseTreasuryTransaction: vi.fn(),
+    softDeleteTreasuryTransaction: vi.fn(),
     writeTreasuryAudit: vi.fn(),
     applyCustomerPaymentDelta: vi.fn(),
     ownEngineerId: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock("@/lib/treasury", async (importOriginal) => {
   return {
     ...actual,
     reverseTreasuryTransaction: mocks.reverseTreasuryTransaction,
+    softDeleteTreasuryTransaction: mocks.softDeleteTreasuryTransaction,
     writeTreasuryAudit: mocks.writeTreasuryAudit,
   };
 });
@@ -72,6 +74,7 @@ describe("DELETE customer payment", () => {
     mocks.tx.customerLedger.upsert.mockResolvedValue({});
     mocks.tx.approvalLog.create.mockResolvedValue({});
     mocks.reverseTreasuryTransaction.mockResolvedValue({ voucherNumber: "PAY-2026-0099" });
+    mocks.softDeleteTreasuryTransaction.mockResolvedValue({ id: "tx-1" });
   });
 
   it("refuses to delete without a written reason", async () => {
@@ -89,26 +92,29 @@ describe("DELETE customer payment", () => {
     expect(res.status).toBe(400);
   });
 
-  it("reverses the receipt voucher with the reason and records it", async () => {
+  it("deletes the receipt voucher with the payment, not just reverses it", async () => {
     mocks.prisma.treasuryTransaction.findFirst.mockResolvedValue({ id: "tx-1", companyId: "co-a" });
 
     const res = await DELETE(req({ reason: "العميل دفع مرتين بالغلط" }), params);
     expect(res.status).toBe(200);
 
-    // The reason travels with the reversal, so it lands on the counter voucher.
-    expect(mocks.reverseTreasuryTransaction).toHaveBeenCalledWith(
+    // Momen's decision (26/12): the receipt and its reversal leave the treasury
+    // with the payment. Deleting the voucher restores the cash and closes its
+    // journal entry out; reversing and keeping both left a deleted payment as a
+    // pair of vouchers nobody could read as «gone».
+    expect(mocks.softDeleteTreasuryTransaction).toHaveBeenCalledWith(
       mocks.tx,
       "tx-1",
       "u1",
-      "العميل دفع مرتين بالغلط",
+      "حذف دفعة عميل — العميل دفع مرتين بالغلط",
     );
-    // …and it is recorded next to the voucher it cancelled.
-    expect(mocks.writeTreasuryAudit).toHaveBeenCalledTimes(1);
-    const audit = mocks.writeTreasuryAudit.mock.calls[0][1];
-    expect(audit.action).toBe("REVERSE");
-    expect(audit.transactionId).toBe("tx-1");
-    expect(audit.reason).toBe("العميل دفع مرتين بالغلط");
-    expect(audit.newValues.reversalVoucherNumber).toBe("PAY-2026-0099");
+    expect(mocks.reverseTreasuryTransaction).not.toHaveBeenCalled();
+
+    // The payment's own values are kept in the audit row, because the row is gone.
+    const audit = mocks.tx.auditLog.create.mock.calls[0][0].data;
+    expect(audit.entity).toBe("CustomerPayment");
+    expect(audit.action).toBe("DELETE");
+    expect(audit.before).toMatchObject({ id: "p1", amount: 500 });
 
     const log = mocks.tx.approvalLog.create.mock.calls[0][0].data;
     expect(log.entityType).toBe("CustomerPayment");

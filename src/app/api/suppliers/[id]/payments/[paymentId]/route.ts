@@ -11,7 +11,7 @@ import {
 import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auditTransaction } from "@/lib/audit";
+import { auditTransaction, recordAudit } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 
@@ -321,7 +321,16 @@ async function DELETE__raw(
       // The payment, its voucher and its entry are one movement. Deleting the
       // row alone left the cash out of the treasury and the entry in the books,
       // which is the worst of both: the books say money left and the treasury
-      // says it did not.
+      // says it did not. The audit row keeps the payment's own values, because
+      // the row itself is about to go (Momen, 26/12).
+      await recordAudit(tx, {
+        entity: "SupplierPayment",
+        entityId: paymentId,
+        action: "DELETE",
+        companyId: (payment as { companyId?: string | null }).companyId ?? null,
+        before: payment,
+        after: { reason },
+      });
       const linked = await tx.treasuryTransaction.findFirst({
         where: { supplierPaymentId: paymentId, isDeleted: false },
         select: { id: true },
